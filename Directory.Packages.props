@@ -19,7 +19,7 @@
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.2" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.2" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
-    <PackageVersion Include="MongoDB.Driver" Version="3.6.0" />
+    <PackageVersion Include="MongoDB.Driver" Version="3.14.2" />
     <PackageVersion Include="NATS.Client" Version="1.1.7" />
     <PackageVersion Include="Polly" Version="7.2.4" />
     <PackageVersion Include="RabbitMQ.Client" Version="6.8.1" />
