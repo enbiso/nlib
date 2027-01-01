@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
@@ -12,138 +11,174 @@ namespace Enbiso.NLib.EventBus.RabbitMq
 {
     public class RabbitMqBusSubscriber: IEventSubscriber
     {
-        private IModel _consumerChannel;
+        private static readonly TimeSpan RestartDelay = TimeSpan.FromSeconds(1);
+
         private readonly IRabbitMqConnection _connection;
         private readonly IEventProcessor _eventProcessor;
         private readonly ILogger _logger;
         private readonly string _queueName;
         private readonly string _deadLetterQueue;
-        private readonly IEnumerable<string> _exchanges;
+        private readonly IReadOnlyCollection<string> _exchanges;
+        private readonly ushort _concurrency;
         private readonly HashSet<string> _eventNames = new();
-        private readonly object _sync = new();
+        private readonly SemaphoreSlim _lock = new(1, 1);
+        private readonly CancellationTokenSource _disposed = new();
+        private IChannel _channel;
 
         public RabbitMqBusSubscriber(IRabbitMqConnection connection, IEventProcessor eventProcessor,
-            IOptions<RabbitMqOption> optionWrap, IEventTypeManager eventTypeManager)
-            : this(connection, eventProcessor, optionWrap, eventTypeManager, NullLogger<RabbitMqBusSubscriber>.Instance)
+            IOptions<RabbitMqOption> options, IOptions<EventBusOptions> eventBusOptions,
+            IEventTypeManager eventTypeManager, ILogger<RabbitMqBusSubscriber> logger)
         {
-        }
-
-        public RabbitMqBusSubscriber(IRabbitMqConnection connection, IEventProcessor eventProcessor,
-            IOptions<RabbitMqOption> optionWrap, IEventTypeManager eventTypeManager, ILogger<RabbitMqBusSubscriber> logger)
-        {
-            var option = optionWrap.Value;
+            var option = options.Value;
             _queueName = option.Client;
             _deadLetterQueue = option.DeadLetterQueue ?? $"{option.Client}.dead-letter";
             _exchanges = option.Exchanges ?? Array.Empty<string>();
+            _concurrency = (ushort)Math.Clamp(eventBusOptions.Value.MaxConcurrency, 1, 1000);
 
             _connection = connection;
             _eventProcessor = eventProcessor;
             _logger = logger;
 
-            eventTypeManager.OnEventTypeAdded((_, args) => AddBinding(args.EventType.Name));
+            // the event type manager has no async API. This only waits for the broker when an event is added after Subscribe
+            eventTypeManager.OnEventTypeAdded((_, args) =>
+                AddBinding(args.EventType.Name).ConfigureAwait(false).GetAwaiter().GetResult());
         }
+
+        public Task Subscribe(CancellationToken token = default) => StartConsumer(token);
 
         /// <summary>
         /// Bind the queue to an event. Events added before <see cref="Subscribe"/> are bound once the queue exists.
         /// </summary>
-        private void AddBinding(string eventName)
+        private async Task AddBinding(string eventName)
         {
-            lock (_sync)
+            await _lock.WaitAsync().ConfigureAwait(false);
+            try
             {
-                if (!_eventNames.Add(eventName) || _consumerChannel == null) return;
-                using var channel = _connection.CreateModel();
-                Bind(channel, eventName);
+                if (!_eventNames.Add(eventName) || _channel == null) return;
+                await using var channel = await _connection.CreateChannelAsync().ConfigureAwait(false);
+                await Bind(channel, eventName, CancellationToken.None).ConfigureAwait(false);
+            }
+            finally
+            {
+                _lock.Release();
             }
         }
 
-        private void Bind(IModel channel, string eventName)
+        private async Task Bind(IChannel channel, string eventName, CancellationToken token)
         {
             foreach (var exchange in _exchanges)
-                channel.QueueBind(queue: _queueName, exchange: exchange, routingKey: eventName);
+                await channel.QueueBindAsync(_queueName, exchange, eventName, cancellationToken: token).ConfigureAwait(false);
         }
 
-        private void StartConsumer()
+        private async Task StartConsumer(CancellationToken token)
         {
-            lock (_sync)
+            await _lock.WaitAsync(token);
+            try
             {
-                var channel = _connection.CreateModel();
+                if (_channel != null) await _channel.DisposeAsync();
+
+                var channel = await _connection.CreateChannelAsync(new CreateChannelOptions(
+                    publisherConfirmationsEnabled: false, publisherConfirmationTrackingEnabled: false,
+                    consumerDispatchConcurrency: _concurrency), token);
+                _channel = channel;
+
                 foreach (var exchange in _exchanges)
-                    channel.ExchangeDeclare(exchange: exchange, type: "direct");
-
-                channel.QueueDeclare(queue: _queueName, durable: true, exclusive: false, autoDelete: false, arguments: null);
+                    await channel.ExchangeDeclareAsync(exchange, ExchangeType.Direct, cancellationToken: token);
+                await channel.QueueDeclareAsync(_queueName, durable: true, exclusive: false, autoDelete: false, cancellationToken: token);
                 foreach (var eventName in _eventNames)
-                    Bind(channel, eventName);
+                    await Bind(channel, eventName, token);
 
-                channel.CallbackException += (_, ea) =>
+                // events wait here while a handler retries, so leave the rest to other instances
+                await channel.BasicQosAsync(0, (ushort)(_concurrency * 10), global: false, token);
+
+                channel.ChannelShutdownAsync += (_, args) =>
                 {
-                    _logger.LogError(ea.Exception, "RabbitMQ consumer channel failed. Restarting the consumer");
-                    channel.Dispose();
-                    StartConsumer();
+                    // when the connection itself drops, the client restores this channel and its consumer
+                    if (args.Initiator != ShutdownInitiator.Application && _connection.IsOpen)
+                        _ = RestartConsumer(args.ReplyText);
+                    return Task.CompletedTask;
                 };
 
-                var consumer = new EventingBasicConsumer(channel);
-                consumer.Received += async (_, ea) => await OnReceived(channel, ea);
-                _consumerChannel = channel;
-                channel.BasicConsume(queue: _queueName, autoAck: false, consumer: consumer);
+                var consumer = new AsyncEventingBasicConsumer(channel);
+                consumer.ReceivedAsync += (_, args) => OnReceived(channel, args);
+                await channel.BasicConsumeAsync(_queueName, autoAck: false, consumer, token);
+            }
+            finally
+            {
+                _lock.Release();
             }
         }
 
-        /// <summary>
-        /// Runs as async void, so nothing may be thrown from here
-        /// </summary>
-        private async Task OnReceived(IModel channel, BasicDeliverEventArgs ea)
+        private async Task RestartConsumer(string reason)
+        {
+            _logger.LogError("RabbitMQ closed the consumer channel: {Reason}. Restarting the consumer", reason);
+            while (!_disposed.IsCancellationRequested)
+            {
+                try
+                {
+                    await Task.Delay(RestartDelay, _disposed.Token);
+                    await StartConsumer(_disposed.Token);
+                    return;
+                }
+                catch (Exception e) when (!_disposed.IsCancellationRequested)
+                {
+                    _logger.LogError(e, "Unable to restart the consumer. Trying again");
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+            }
+        }
+
+        private async Task OnReceived(IChannel channel, BasicDeliverEventArgs args)
         {
             try
             {
-                // the client reuses the buffer after the first await
-                var body = ea.Body.ToArray();
                 try
                 {
-                    await _eventProcessor.ProcessEvent(ea.RoutingKey, body);
+                    await _eventProcessor.ProcessEvent(args.RoutingKey, args.Body.ToArray());
                 }
                 catch (EventProcessingException e)
                 {
-                    DeadLetter(ea, body, e);
+                    await DeadLetter(args, e);
                 }
 
-                lock (channel)
-                    channel.BasicAck(ea.DeliveryTag, multiple: false);
+                await channel.BasicAckAsync(args.DeliveryTag, multiple: false);
             }
             catch (Exception e)
             {
-                // not acknowledged, so the broker delivers it again when the channel is reopened
-                _logger.LogError(e, "Unable to complete {EventName}", ea.RoutingKey);
+                _logger.LogError(e, "Unable to complete {EventName}. It will be delivered again", args.RoutingKey);
+                await Task.Delay(RestartDelay);
+                // on a closed channel the broker has already put the event back in the queue
+                if (channel.IsOpen) await channel.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: true);
             }
         }
 
-        private void DeadLetter(BasicDeliverEventArgs ea, byte[] body, EventProcessingException error)
+        private async Task DeadLetter(BasicDeliverEventArgs args, EventProcessingException error)
         {
-            using var channel = _connection.CreateModel();
-            channel.ConfirmSelect();
-            channel.QueueDeclare(queue: _deadLetterQueue, durable: true, exclusive: false, autoDelete: false, arguments: null);
+            await using var channel = await _connection.CreateChannelAsync(RabbitMqBusPublisher.ConfirmedChannel);
+            await channel.QueueDeclareAsync(_deadLetterQueue, durable: true, exclusive: false, autoDelete: false);
 
-            var properties = channel.CreateBasicProperties();
-            properties.Persistent = true;
-            properties.Headers = new Dictionary<string, object>
+            var properties = new BasicProperties
             {
-                ["x-event-name"] = ea.RoutingKey,
-                ["x-exchange"] = ea.Exchange,
-                ["x-error"] = error.InnerException?.Message ?? error.Message
+                Persistent = true,
+                Headers = new Dictionary<string, object>
+                {
+                    ["x-event-name"] = args.RoutingKey,
+                    ["x-exchange"] = args.Exchange,
+                    ["x-error"] = error.InnerException?.Message ?? error.Message
+                }
             };
-            channel.BasicPublish(exchange: "", routingKey: _deadLetterQueue, basicProperties: properties, body: body);
-            channel.WaitForConfirmsOrDie(TimeSpan.FromSeconds(10));
-            _logger.LogWarning("Moved {EventName} to {DeadLetterQueue}", ea.RoutingKey, _deadLetterQueue);
+            await channel.BasicPublishAsync(exchange: "", _deadLetterQueue, mandatory: true, properties, args.Body);
+            _logger.LogWarning("Moved {EventName} to {DeadLetterQueue}", args.RoutingKey, _deadLetterQueue);
         }
 
         public void Dispose()
         {
-            _consumerChannel?.Dispose();
-        }
-
-        public Task Subscribe(CancellationToken token = default)
-        {
-            StartConsumer();
-            return Task.CompletedTask;
+            if (_disposed.IsCancellationRequested) return;
+            _disposed.Cancel();
+            _channel?.Dispose();
         }
     }
 }

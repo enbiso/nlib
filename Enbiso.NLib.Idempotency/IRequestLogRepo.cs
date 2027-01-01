@@ -1,31 +1,29 @@
-﻿using System;
+using System;
 using System.Threading.Tasks;
 
 namespace Enbiso.NLib.Idempotency
 {
     /// <summary>
-    /// Request log repository
+    /// Request log storage. The ID must be unique, and every method saves straight away.
     /// </summary>
     public interface IRequestLogRepo
     {
-        /// <summary>
-        /// Find by ID
-        /// </summary>
-        /// <param name="id"></param>
-        /// <returns></returns>
         Task<RequestLog> FindAsync(Guid id);
 
         /// <summary>
-        /// Add New
+        /// Add a request
         /// </summary>
-        /// <param name="requestLog"></param>
-        /// <returns></returns>
-        RequestLog Add(RequestLog requestLog);
+        /// <returns>False if the ID already exists</returns>
+        Task<bool> TryAddAsync(RequestLog requestLog);
 
         /// <summary>
-        /// Save changes
+        /// Store the response of a request
         /// </summary>
-        /// <returns></returns>
-        Task SaveChangesAsync();
+        Task SetResponseAsync(Guid id, string response);
+
+        /// <summary>
+        /// Remove a request that has no response and started before the given time (UTC)
+        /// </summary>
+        Task RemoveUnfinishedAsync(Guid id, DateTime startedBefore);
     }
 }

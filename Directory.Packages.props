@@ -4,26 +4,37 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
+  <!-- Microsoft packages follow the target framework -->
+  <PropertyGroup>
+    <MicrosoftVersion>10.0.16</MicrosoftVersion>
+    <MicrosoftVersion Condition="'$(TargetFramework)' == 'net11.0'">11.0.1</MicrosoftVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="$(MicrosoftVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="$(MicrosoftVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="$(MicrosoftVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="$(MicrosoftVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="$(MicrosoftVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="AWSSDK.SimpleNotificationService" Version="4.1.100.1" />
+    <PackageVersion Include="MongoDB.Driver" Version="3.14.2" />
+    <PackageVersion Include="NATS.Net" Version="3.4.1" />
+    <PackageVersion Include="Polly.Core" Version="8.9.1" />
+    <PackageVersion Include="RabbitMQ.Client" Version="7.3.1" />
+    <PackageVersion Include="Swashbuckle.AspNetCore" Version="11.0.1" />
+  </ItemGroup>
+
+  <!-- Tests -->
   <ItemGroup>
     <PackageVersion Include="AutoFixture.AutoNSubstitute" Version="4.18.1" />
-    <PackageVersion Include="AWSSDK.SimpleNotificationService" Version="4.1.100.1" />
-    <PackageVersion Include="Duende.IdentityServer.Storage" Version="7.4.3" />
-    <PackageVersion Include="MediatR" Version="12.5.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.Extensions.Identity.Stores" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.16" />
-    <PackageVersion Include="MongoDB.Driver" Version="3.14.2" />
-    <PackageVersion Include="NATS.Client" Version="1.1.8" />
-    <PackageVersion Include="Polly" Version="7.2.4" />
+    <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="$(MicrosoftVersion)" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="$(MicrosoftVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="$(MicrosoftVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="$(MicrosoftVersion)" />
     <PackageVersion Include="NSubstitute" Version="5.3.0" />
-    <PackageVersion Include="RabbitMQ.Client" Version="6.8.1" />
-    <PackageVersion Include="Swashbuckle.AspNetCore" Version="6.9.0" />
     <PackageVersion Include="Testcontainers.MongoDb" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.Nats" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.RabbitMq" Version="4.17.0" />

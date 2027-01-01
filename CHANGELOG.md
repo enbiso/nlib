@@ -2,6 +2,44 @@
 
 All packages share one version number. Releases before 10.1.0 are listed on [GitHub](https://github.com/enbiso/nlib/releases).
 
+## 11.0.0
+
+Targets .NET 10 and .NET 11.
+
+### Upgrading from 10.x
+
+Most applications only need to recompile. Check these points:
+
+- **MediatR is gone.** `ICommand`, `ICommandHandler`, `ICommandBus`, `IDomainEvent` and `IDomainEventHandler` keep the same methods. If you used MediatR's own types through NLib:
+
+  | Before | Now |
+  |---|---|
+  | `IMediator.Send` | `ICommandBus.Send` |
+  | `IMediator.Publish` | `IDomainEventBus.Publish` |
+  | `IPipelineBehavior<,>` | `ICommandBehavior<,>`, with `CommandHandlerDelegate<>` for `next` |
+
+  To keep using MediatR for other things, reference and register it yourself.
+- **Failed events are kept.** `FailureMode` is now `DeadLetter`: handlers are retried, then the event goes to a dead-letter queue or stream. Watch those, or set `FailureMode` to `Discard` for the old behaviour. The application needs permission to create the queue or stream.
+- **RabbitMQ:** `IRabbitMqConnection.CreateModel` and `VerifyConnection` are replaced by `CreateChannelAsync`, because RabbitMQ.Client 7 is async only.
+- **NATS:** the deprecated `NATS.Client` is replaced by `NATS.Net`. `INatsConnection`, `IJetStreamConnection` and `NatsPolicyBuilder` are replaced by `NatsEventBusConnection`, which exposes the NATS and JetStream clients. `NatsOptions.RetryCount` is removed, because the client keeps reconnecting.
+- **Idempotency:** `IRequestManager` and `IRequestLogRepo` have new methods. This matters only if you call or implement them yourself. The table is unchanged. Send idempotent commands outside a database transaction, so that other requests can see the claim.
+- **OpenAPI:** Swashbuckle 11 uses Microsoft.OpenApi 3. `ExtAttribute.Value` is now a `JsonNode`, so custom attributes derived from `ExtAttribute` need a small change.
+- **`IdentityServer.Mongo` is discontinued.** 10.2 is its last version line.
+
+### Fixed
+
+- Overlapping requests with the same ID no longer run an idempotent command twice. The second one gets a `RequestInProgressException`, or the stored response if the first has finished.
+- `AddCqrs` and `AddDomainEvents` can be called more than once, and with different assemblies. Before, only the first call's handlers were registered.
+- RabbitMQ and JetStream publishing waits for the broker to confirm the event.
+- The RabbitMQ consumer comes back after its queue or channel is lost, and the JetStream consumer after its stream is lost.
+- Schema extensions are written for properties renamed with `JsonPropertyName`.
+
+### Added
+
+- `ICommandBehavior<,>` to wrap command handling.
+- `EventBusOptions.MaxConcurrency` to process several events at the same time.
+- `IdempotencyOptions.InProgressTimeout`, after which a crashed request can be sent again.
+
 ## 10.2.0
 
 ### Security

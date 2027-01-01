@@ -4,11 +4,7 @@
     {
         public string[] Servers { get; set; }
         /// <summary>
-        /// Rabbit server connection retries
-        /// </summary>
-        public int RetryCount { get; set; } = 5;
-        /// <summary>
-        /// Message publish retries
+        /// JetStream publish retries
         /// </summary>
         public int PublishRetryCount { get; set; } = 5;
         /// <summary>

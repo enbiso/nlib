@@ -1,8 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Linq;
-using System.Net.Sockets;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,43 +13,38 @@ namespace Enbiso.NLib.EventBus.RabbitMq
     public class RabbitMqBusPublisher: IEventPublisher
     {
         private readonly IRabbitMqConnection _connection;
-        private readonly ILogger _logger;
         private readonly RabbitMqOption _options;
+        private readonly ResiliencePipeline _retry;
 
         public RabbitMqBusPublisher(IRabbitMqConnection connection, IOptions<RabbitMqOption> options, ILogger<RabbitMqBusPublisher> logger)
         {
             _connection = connection;
-            _logger = logger;
             _options = options.Value;
+            // the connection drops now and then. Access denied, not found and wrong arguments don't fix themselves
+            _retry = Retry.Build(_options.PublishRetryCount,
+                new PredicateBuilder().Handle<OperationInterruptedException>(e =>
+                    e.ShutdownReason?.ReplyCode is not (Constants.AccessRefused or Constants.NotFound or Constants.PreconditionFailed)),
+                logger, "Publishing to RabbitMQ failed. Trying again");
         }
 
-        public Task Publish<TEvent>(TEvent @event, string exchange, string eventType, CancellationToken cancellationToken) where TEvent : IEvent
+        /// <summary>
+        /// Publish an event, and wait until the broker confirms it
+        /// </summary>
+        public async Task Publish<TEvent>(TEvent @event, string exchange, string eventType, CancellationToken cancellationToken) where TEvent : IEvent
         {
-            var policy = Policy.Handle<BrokerUnreachableException>()
-                .Or<SocketException>()
-                .WaitAndRetry(_options.PublishRetryCount,
-                    retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)), (ex, _) =>
-                    {
-                        _logger.LogWarning(ex.ToString());
-                    });
-
-            _connection.VerifyConnection();
-            
             exchange ??= _options.PublishExchange ?? _options.Exchanges?.FirstOrDefault();
-            using var channel = _connection.CreateModel();
-            channel.ExchangeDeclare(exchange: exchange, type: "direct");
-
-            var message = JsonSerializer.Serialize(@event);
-            var body = Encoding.UTF8.GetBytes(message);
-            
             eventType ??= @event.GetType().Name;
+            var body = JsonSerializer.SerializeToUtf8Bytes(@event, @event.GetType());
 
-            policy.Execute(() =>
+            await _retry.ExecuteAsync(async token =>
             {
-                channel.BasicPublish(exchange, eventType, null, body);
-            });
-                
-            return Task.CompletedTask;
+                await using var channel = await _connection.CreateChannelAsync(ConfirmedChannel, token);
+                await channel.ExchangeDeclareAsync(exchange, ExchangeType.Direct, cancellationToken: token);
+                await channel.BasicPublishAsync(exchange, eventType, body, token);
+            }, cancellationToken);
         }
+
+        internal static readonly CreateChannelOptions ConfirmedChannel =
+            new(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true);
     }
 }

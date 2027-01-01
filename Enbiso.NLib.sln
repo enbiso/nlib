@@ -45,8 +45,6 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Enbiso.NLib.RestClient", "E
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Enbiso.NLib.EventBus.AwsSns", "Enbiso.NLib.EventBus.AwsSns\Enbiso.NLib.EventBus.AwsSns.csproj", "{25B63406-D459-4DEC-932D-4D46B3297A9E}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Enbiso.NLib.IdentityServer.Mongo", "Enbiso.NLib.IdentityServer.Mongo\Enbiso.NLib.IdentityServer.Mongo.csproj", "{CED4D720-476D-4CAF-9CA6-0BA6BE140489}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Enbiso.NLib.HttpContextService", "Enbiso.NLib.HttpContextService\Enbiso.NLib.HttpContextService.csproj", "{1A947230-D1DC-4C99-A072-4AF4CC92E396}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Enbiso.NLib.EventInfo", "Enbiso.NLib.EventInfo\Enbiso.NLib.EventInfo.csproj", "{BAD34C15-0F5C-4250-8369-CC546AEF994B}"
@@ -305,18 +303,6 @@ Global
 		{25B63406-D459-4DEC-932D-4D46B3297A9E}.Release|x64.Build.0 = Release|Any CPU
 		{25B63406-D459-4DEC-932D-4D46B3297A9E}.Release|x86.ActiveCfg = Release|Any CPU
 		{25B63406-D459-4DEC-932D-4D46B3297A9E}.Release|x86.Build.0 = Release|Any CPU
-		{CED4D720-476D-4CAF-9CA6-0BA6BE140489}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{CED4D720-476D-4CAF-9CA6-0BA6BE140489}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{CED4D720-476D-4CAF-9CA6-0BA6BE140489}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{CED4D720-476D-4CAF-9CA6-0BA6BE140489}.Debug|x64.Build.0 = Debug|Any CPU
-		{CED4D720-476D-4CAF-9CA6-0BA6BE140489}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{CED4D720-476D-4CAF-9CA6-0BA6BE140489}.Debug|x86.Build.0 = Debug|Any CPU
-		{CED4D720-476D-4CAF-9CA6-0BA6BE140489}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{CED4D720-476D-4CAF-9CA6-0BA6BE140489}.Release|Any CPU.Build.0 = Release|Any CPU
-		{CED4D720-476D-4CAF-9CA6-0BA6BE140489}.Release|x64.ActiveCfg = Release|Any CPU
-		{CED4D720-476D-4CAF-9CA6-0BA6BE140489}.Release|x64.Build.0 = Release|Any CPU
-		{CED4D720-476D-4CAF-9CA6-0BA6BE140489}.Release|x86.ActiveCfg = Release|Any CPU
-		{CED4D720-476D-4CAF-9CA6-0BA6BE140489}.Release|x86.Build.0 = Release|Any CPU
 		{1A947230-D1DC-4C99-A072-4AF4CC92E396}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{1A947230-D1DC-4C99-A072-4AF4CC92E396}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1A947230-D1DC-4C99-A072-4AF4CC92E396}.Debug|x64.ActiveCfg = Debug|Any CPU

@@ -58,11 +58,11 @@ public class RabbitMqTests : IAsyncLifetime
     [Fact]
     public async Task Moves_failed_and_malformed_events_to_the_dead_letter_queue_and_keeps_consuming()
     {
-        using var channel = _provider.GetRequiredService<IRabbitMqConnection>().CreateModel();
+        await using var channel = await _provider.GetRequiredService<IRabbitMqConnection>().CreateChannelAsync();
 
         await Publish(new OrderPlaced { Customer = OrderPlacedHandler.Failing });
         var failed = await DeadLetter();
-        channel.BasicPublish("orders", nameof(OrderPlaced), null, Encoding.UTF8.GetBytes("not json"));
+        await channel.BasicPublishAsync("orders", nameof(OrderPlaced), Encoding.UTF8.GetBytes("not json"));
         var malformed = await DeadLetter();
         await Publish(new OrderPlaced { Customer = "Grace" });
         await _handler.Received("Grace");
@@ -83,15 +83,29 @@ public class RabbitMqTests : IAsyncLifetime
         Assert.InRange(result.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length, 1, 2);
     }
 
+    [Fact]
+    public async Task Consumer_restarts_after_its_queue_is_deleted_and_the_connection_drops()
+    {
+        await using (var channel = await _provider.GetRequiredService<IRabbitMqConnection>().CreateChannelAsync())
+            await channel.QueueDeleteAsync("billing");
+        await _rabbit.ExecAsync(["rabbitmqctl", "close_all_connections", "test"]);
+
+        await Wait.For(async () =>
+        {
+            try { await Publish(new OrderPlaced { Customer = "Linus" }); } catch (Exception) { return null; }
+            return await _handler.TryReceived("Linus");
+        });
+    }
+
     private Task Publish(OrderPlaced @event) =>
         _provider.GetRequiredService<IEventService>().PublishToBus(@event);
 
-    private Task<BasicGetResult> DeadLetter() => Wait.For(() =>
+    private Task<BasicGetResult> DeadLetter() => Wait.For(async () =>
     {
         // reading a queue that doesn't exist yet closes the channel, so declare it the same way
-        using var channel = _provider.GetRequiredService<IRabbitMqConnection>().CreateModel();
-        channel.QueueDeclare("billing.dead-letter", durable: true, exclusive: false, autoDelete: false);
-        return channel.BasicGet("billing.dead-letter", autoAck: true);
+        await using var channel = await _provider.GetRequiredService<IRabbitMqConnection>().CreateChannelAsync();
+        await channel.QueueDeclareAsync("billing.dead-letter", durable: true, exclusive: false, autoDelete: false);
+        return await channel.BasicGetAsync("billing.dead-letter", autoAck: true);
     });
 
     private static string Header(BasicGetResult message, string name) =>

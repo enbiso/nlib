@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+﻿using System.Collections.Concurrent;
 using System.Runtime.InteropServices.ComTypes;
 using System.Threading.Tasks;
 using Amazon.SimpleNotificationService;
@@ -15,7 +15,7 @@ namespace Enbiso.NLib.EventBus.AwsSns
     public class AwsSnsConnection: IAwsSnsConnection
     {
         private readonly IAmazonSimpleNotificationService _connection;
-        private readonly Dictionary<string, Topic> _topics = new();
+        private readonly ConcurrentDictionary<string, Topic> _topics = new();
 
         public AwsSnsConnection(IAmazonSimpleNotificationService connection)
         {
@@ -35,10 +35,7 @@ namespace Enbiso.NLib.EventBus.AwsSns
                 topic = await _connection.FindTopicAsync(exchangeName);
             }
 
-            lock (_topics)
-            {
-                _topics[exchangeName] = topic;   
-            }
+            _topics[exchangeName] = topic;
             return topic;
         }
     }

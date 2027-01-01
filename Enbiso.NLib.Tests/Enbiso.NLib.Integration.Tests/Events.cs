@@ -20,6 +20,12 @@ public class OrderPlacedHandler : Enbiso.NLib.EventBus.EventHandler<OrderPlaced>
     public Task<OrderPlaced> Received(string customer) =>
         Source(customer).Task.WaitAsync(TimeSpan.FromSeconds(30));
 
+    public async Task<OrderPlaced> TryReceived(string customer)
+    {
+        await Task.WhenAny(Source(customer).Task, Task.Delay(500));
+        return Source(customer).Task.IsCompleted ? await Source(customer).Task : null;
+    }
+
     protected override Task Handle(OrderPlaced @event)
     {
         if (@event.Customer == Failing) throw new InvalidOperationException("Handler failed");
@@ -33,11 +39,11 @@ public class OrderPlacedHandler : Enbiso.NLib.EventBus.EventHandler<OrderPlaced>
 
 public static class Wait
 {
-    public static async Task<T> For<T>(Func<T> get) where T : class
+    public static async Task<T> For<T>(Func<Task<T>> get) where T : class
     {
         for (var i = 0; i < 100; i++)
         {
-            if (get() is { } value) return value;
+            if (await get() is { } value) return value;
             await Task.Delay(200);
         }
         throw new TimeoutException();

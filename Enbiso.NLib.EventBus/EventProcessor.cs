@@ -22,12 +22,6 @@ namespace Enbiso.NLib.EventBus
         private readonly EventBusOptions _options;
 
         public EventProcessor(IEnumerable<IEventHandler> eventHandlers, ILogger<EventProcessor> logger,
-            IEventTypeManager eventTypeManager)
-            : this(eventHandlers, logger, eventTypeManager, Options.Create(new EventBusOptions()))
-        {
-        }
-
-        public EventProcessor(IEnumerable<IEventHandler> eventHandlers, ILogger<EventProcessor> logger,
             IEventTypeManager eventTypeManager, IOptions<EventBusOptions> options)
         {
             _logger = logger;

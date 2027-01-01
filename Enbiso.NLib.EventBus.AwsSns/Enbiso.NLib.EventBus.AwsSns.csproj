@@ -7,7 +7,6 @@
 
   <ItemGroup>
     <PackageReference Include="AWSSDK.SimpleNotificationService" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
     <PackageReference Include="Microsoft.Extensions.Options" />
   </ItemGroup>
 

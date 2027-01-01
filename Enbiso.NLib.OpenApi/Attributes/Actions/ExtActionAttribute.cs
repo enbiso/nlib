@@ -1,5 +1,5 @@
 using System;
-using Microsoft.OpenApi.Any;
+using System.Text.Json.Nodes;
 
 namespace Enbiso.NLib.OpenApi.Attributes.Actions
 {
@@ -8,11 +8,11 @@ namespace Enbiso.NLib.OpenApi.Attributes.Actions
     {
        
         public ExtActionAttribute(string type, string display, string link) : base("x-action",
-            new OpenApiObject
+            new JsonObject
             {
-                ["type"] = new OpenApiString(type),
-                ["display"] = new OpenApiString(display),
-                ["link"] = new OpenApiString(link),
+                ["type"] = JsonValue.Create(type),
+                ["display"] = JsonValue.Create(display),
+                ["link"] = JsonValue.Create(link),
             })
         {
         }

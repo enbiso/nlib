@@ -3,11 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using MediatR;
 
 namespace Enbiso.NLib.Cqrs
 {
-    public class ValidatorBehavior<TCommand, TResponse> : IPipelineBehavior<TCommand, TResponse>
+    public class ValidatorBehavior<TCommand, TResponse> : ICommandBehavior<TCommand, TResponse>
         where TCommand : ICommand<TResponse>
         where TResponse : ICommandResponse
     {
@@ -19,7 +18,7 @@ namespace Enbiso.NLib.Cqrs
         }
 
         public async Task<TResponse> Handle(TCommand request,
-            RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
+            CommandHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
         {
             var validatorTasks = _validators.Select(v => v.Validate(request)).ToArray();
             await Task.WhenAll(validatorTasks);

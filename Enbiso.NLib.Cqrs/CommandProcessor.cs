@@ -2,11 +2,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using MediatR;
 
 namespace Enbiso.NLib.Cqrs
 {
-    public class ProcessorBehaviour<TCommand, TResponse>: IPipelineBehavior<TCommand, TResponse>
+    public class ProcessorBehaviour<TCommand, TResponse>: ICommandBehavior<TCommand, TResponse>
         where TCommand : ICommand<TResponse>
         where TResponse : ICommandResponse
     {
@@ -20,7 +19,7 @@ namespace Enbiso.NLib.Cqrs
             _postProcessors = postProcessors;
         }
 
-        public async Task<TResponse> Handle(TCommand request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
+        public async Task<TResponse> Handle(TCommand request, CommandHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
         {
             await Task.WhenAll(
                 _preProcessors.Select(p => p.Process(request, cancellationToken)));

@@ -10,9 +10,9 @@ updates:
       tests:
         patterns: ["xunit*", "AutoFixture*", "NSubstitute", "Testcontainers*"]
     ignore:
-      # 13+ is no longer Apache-2.0
-      - dependency-name: MediatR
-        versions: [">=13"]
+      # Microsoft packages follow the target framework
+      - dependency-name: "Microsoft.*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
