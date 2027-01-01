@@ -46,6 +46,7 @@ public class CreateOrderHandler : ICommandHandler<CreateOrder, OrderCreated>
         => Task.FromResult(new OrderCreated(Guid.NewGuid()));
 }
 
+services.AddLogging(); // already there in ASP.NET Core apps
 services.AddCqrs(typeof(CreateOrderHandler).Assembly);
 
 // inject ICommandBus
@@ -65,7 +66,6 @@ public class OrderPlacedHandler : Enbiso.NLib.EventBus.EventHandler<OrderPlaced>
     protected override Task Handle(OrderPlaced @event) => Task.CompletedTask;
 }
 
-services.AddLogging();
 services.AddEventBusNats(options =>
 {
     options.Servers = ["nats://localhost:4222"];
