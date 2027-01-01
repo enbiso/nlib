@@ -32,6 +32,11 @@
         /// </summary>        
         public string[] Exchanges { get; set; }
         /// <summary>
+        /// JetStream stream for events that can't be processed. Defaults to "{Client}-dead-letter".
+        /// Used when the failure mode is <see cref="EventFailureMode.DeadLetter"/>.
+        /// </summary>
+        public string DeadLetterStream { get; set; }
+        /// <summary>
         /// Connection token
         /// </summary>
         public string Token { get; set; }

@@ -54,7 +54,7 @@ public class HttpContextFetcher : IHttpContextFetcher
     public Task<string> FromQuery(string name)
     {
         var httpContext = _contextAccessor.HttpContext;
-        if (httpContext == null) return null;
+        if (httpContext == null) return Task.FromResult<string>(null);
         var value = httpContext.Request.Query.TryGetValue(name, out var queryValue)
             ? queryValue.ToString()
             : null;

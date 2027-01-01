@@ -13,7 +13,7 @@ namespace Enbiso.NLib.EventBus
             EventCreationDate = DateTime.UtcNow;
         }
 
-        public Guid EventId { get; }
-        public DateTime EventCreationDate { get; }
+        public Guid EventId { get; init; }
+        public DateTime EventCreationDate { get; init; }
     }
 }

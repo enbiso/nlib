@@ -35,8 +35,13 @@
         /// </summary>
         public string Client { get; set; }
         /// <summary>
-        /// Default publish broker
-        /// </summary>        
+        /// Queue for events that can't be processed. Defaults to "{Client}.dead-letter".
+        /// Used when the failure mode is <see cref="EventFailureMode.DeadLetter"/>.
+        /// </summary>
+        public string DeadLetterQueue { get; set; }
+        /// <summary>
+        /// Default exchange to publish to
+        /// </summary>
         public string PublishExchange { get; set; }
         /// <summary>
         /// Client brokers name

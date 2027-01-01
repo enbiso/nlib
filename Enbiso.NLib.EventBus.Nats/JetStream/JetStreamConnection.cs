@@ -7,6 +7,11 @@ namespace Enbiso.NLib.EventBus.Nats.JetStream;
 public interface IJetStreamConnection: IDisposable
 {
     void VerifyJetStream(string streamName);
+    /// <summary>
+    /// Create the stream for failed events if it doesn't exist. Its messages are kept on disk until removed.
+    /// </summary>
+    /// <param name="streamName"></param>
+    void VerifyDeadLetterStream(string streamName) => throw new NotSupportedException();
     public IJetStream GetJetStream();
     
     event ConnectedEventHandler Connected;
@@ -49,6 +54,18 @@ public class JetStreamConnection: IJetStreamConnection
         _jetStreamManagement.AddStream(sc);
     }
     
+    public void VerifyDeadLetterStream(string streamName)
+    {
+        if (_jetStreamManagement.GetStreamNames().Contains(streamName)) return;
+
+        _jetStreamManagement.AddStream(StreamConfiguration.Builder()
+            .WithName(streamName)
+            .WithStorageType(StorageType.File)
+            .WithRetentionPolicy(RetentionPolicy.Limits)
+            .WithSubjects($"{streamName}.>")
+            .Build());
+    }
+
     public IJetStream GetJetStream() => _jetStream;
 
 

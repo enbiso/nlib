@@ -29,7 +29,7 @@ Small .NET libraries for building microservices: domain building blocks, CQRS, a
 | | `Enbiso.NLib.HttpContextService` | Read claims, route, query and JSON body values |
 | | `Enbiso.NLib.OpenApi` | Swashbuckle setup and schema extension attributes |
 | | `Enbiso.NLib.RestClient` | HTTP client with OAuth client credentials |
-| Identity | `Enbiso.NLib.IdentityServer.Mongo` | MongoDB stores for Duende IdentityServer |
+| Identity | `Enbiso.NLib.IdentityServer.Mongo` | MongoDB stores for Duende IdentityServer (deprecated, not part of 11.0) |
 
 ## Examples
 
@@ -82,6 +82,27 @@ await subscriptions.SubscribeAll();
 await events.PublishToBus(new OrderPlaced { Customer = "Ada" });
 ```
 
+#### When a handler fails
+
+By default a failed event is logged and dropped. To retry it and then keep it for later:
+
+```csharp
+services.AddEventBus(options =>
+{
+    options.FailureMode = EventFailureMode.DeadLetter;
+    options.MaxAttempts = 3;
+    options.RetryDelay = TimeSpan.FromSeconds(1); // doubles for every attempt
+});
+```
+
+| Broker | Failed events go to |
+|---|---|
+| RabbitMQ | Queue `{Client}.dead-letter`, or `DeadLetterQueue` |
+| NATS JetStream | Stream `{Client}-dead-letter`, or `DeadLetterStream` |
+| Core NATS | Nowhere. They are logged and dropped |
+
+Retries hold up the consumer, so keep the delays short. Only the failed handler is retried.
+
 ### Attribute-based registration
 
 ```csharp
@@ -97,7 +118,7 @@ Needs the .NET SDK version in `global.json`.
 
 ```bash
 dotnet build
-dotnet test
+dotnet test   # the integration tests need Docker
 ```
 
 Pull requests are built and tested by CI. To release, push a version tag that is on `main`, for example `v10.1.0`. The release workflow publishes the packages to NuGet and creates the GitHub release.

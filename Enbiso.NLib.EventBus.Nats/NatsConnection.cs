@@ -45,6 +45,7 @@ namespace Enbiso.NLib.EventBus.Nats
 
             _opts.DisconnectedEventHandler += (sender, args) =>
             {
+                if (_disposed) return;
                 _logger.LogWarning("Connection to NATS disconnected. Trying to reconnect...");
                 VerifyConnection();
             };
@@ -76,6 +77,7 @@ namespace Enbiso.NLib.EventBus.Nats
         {
             if (_disposed) return;
             _disposed = true;
+            if (_connection == null) return;
             try
             {
                 _connection.Drain();
