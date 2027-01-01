@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build Enbiso.NLib.sln -c Release
+
+      - name: Test
+        run: dotnet test Enbiso.NLib.sln -c Release --no-build
+
+      - name: Check packages can be created
+        run: dotnet pack Enbiso.NLib.sln -c Release --no-build -o artifacts
