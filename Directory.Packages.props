@@ -6,7 +6,7 @@
 
   <ItemGroup>
     <PackageVersion Include="AutoFixture.AutoNSubstitute" Version="4.18.1" />
-    <PackageVersion Include="AWSSDK.SimpleNotificationService" Version="4.0.2.12" />
+    <PackageVersion Include="AWSSDK.SimpleNotificationService" Version="4.1.100.1" />
     <PackageVersion Include="Castle.Core" Version="5.1.1" />
     <PackageVersion Include="Duende.IdentityServer.Storage" Version="7.4.3" />
     <PackageVersion Include="MediatR" Version="14.0.0" />
