@@ -24,7 +24,7 @@ namespace Enbiso.NLib.EventBus.AwsSns
             var topic = await _connection.GetTopic(exchange);
 
             eventType ??= @event.GetType().Name;
-            var message = JsonSerializer.Serialize(@event);
+            var message = JsonSerializer.Serialize(@event, @event.GetType());
 
             var request = new PublishRequest(topic.TopicArn, message, eventType)
             {

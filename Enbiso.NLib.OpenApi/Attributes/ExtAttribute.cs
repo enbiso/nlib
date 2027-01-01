@@ -1,5 +1,5 @@
 ﻿using System;
-using Microsoft.OpenApi.Any;
+using System.Text.Json.Nodes;
 
 namespace Enbiso.NLib.OpenApi.Attributes
 {
@@ -8,9 +8,9 @@ namespace Enbiso.NLib.OpenApi.Attributes
     public class ExtAttribute : Attribute
     {
         public readonly string Name;
-        public readonly IOpenApiAny Value;
+        public readonly JsonNode Value;
 
-        public ExtAttribute(string name, IOpenApiAny value)
+        public ExtAttribute(string name, JsonNode value)
         {
             Name = name.StartsWith("x-") ? name : "x-" + name;
             Value = value;

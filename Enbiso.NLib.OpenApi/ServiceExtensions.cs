@@ -2,10 +2,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace Enbiso.NLib.OpenApi
@@ -57,22 +56,9 @@ namespace Enbiso.NLib.OpenApi
                    },
                 });
                
-                c.AddSecurityRequirement(new OpenApiSecurityRequirement
+                c.AddSecurityRequirement(document => new OpenApiSecurityRequirement
                 {
-                    {
-                        new OpenApiSecurityScheme
-                        {
-                            Reference = new OpenApiReference
-                            {
-                                Type = ReferenceType.SecurityScheme,
-                                Id = "OAuth2"
-                            },
-                            Scheme = "oauth2",
-                            Name = "Bearer",
-                            In = ParameterLocation.Header,
-                        },
-                        scopes.Keys.ToList()
-                    }
+                    [new OpenApiSecuritySchemeReference("OAuth2", document)] = scopes.Keys.ToList()
                 });
             });
         }
@@ -94,7 +80,7 @@ namespace Enbiso.NLib.OpenApi
                     };
                 }));
             });
-            app.UseSwaggerUI(c => { c.SwaggerEndpoint($"{settings.BasePath}swagger.json", settings.Id.ToUpper());});
+            app.UseSwaggerUI(c => { c.SwaggerEndpoint($"{settings.BasePath}swagger.json", settings.Id?.ToUpper());});
         }
     }
 

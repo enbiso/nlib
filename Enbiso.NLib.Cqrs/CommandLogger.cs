@@ -1,12 +1,11 @@
 ﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
-using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace Enbiso.NLib.Cqrs
 {
-    public class LoggingBehavior<TCommand, TResponse> : IPipelineBehavior<TCommand, TResponse>
+    public class LoggingBehavior<TCommand, TResponse> : ICommandBehavior<TCommand, TResponse>
         where TCommand : ICommand<TResponse>
         where TResponse : ICommandResponse
     {
@@ -17,7 +16,7 @@ namespace Enbiso.NLib.Cqrs
             _logger = logger;
         }
 
-        public async Task<TResponse> Handle(TCommand request, RequestHandlerDelegate<TResponse> next,
+        public async Task<TResponse> Handle(TCommand request, CommandHandlerDelegate<TResponse> next,
             CancellationToken cancellationToken)
         {
             try
@@ -29,7 +28,7 @@ namespace Enbiso.NLib.Cqrs
             }
             catch (Exception e)
             {
-                _logger.LogError(e, "Failed {Name}", typeof(TResponse).Name);
+                _logger.LogError(e, "Failed {Name}", typeof(TCommand).Name);
                 throw;
             }
         }

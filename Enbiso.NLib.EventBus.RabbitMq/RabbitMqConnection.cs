@@ -1,150 +1,124 @@
 using System;
-using System.Net.Sockets;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Polly;
+using Polly.Retry;
 using RabbitMQ.Client;
-using RabbitMQ.Client.Events;
 using RabbitMQ.Client.Exceptions;
 
 namespace Enbiso.NLib.EventBus.RabbitMq
 {
-    public interface IRabbitMqConnection : IDisposable
+    /// <summary>
+    /// Shared connection. It is opened on first use, and the RabbitMQ client restores it when it drops.
+    /// </summary>
+    public interface IRabbitMqConnection : IAsyncDisposable, IDisposable
     {
         /// <summary>
-        /// Verify Connection
+        /// The connection is open
         /// </summary>
-        void VerifyConnection();
+        bool IsOpen { get; }
 
         /// <summary>
-        /// Create Model
+        /// Create a channel. The caller disposes it.
         /// </summary>
-        /// <returns></returns>
-        IModel CreateModel();
+        Task<IChannel> CreateChannelAsync(CreateChannelOptions options = null, CancellationToken cancellationToken = default);
     }
 
     public class RabbitMqConnection : IRabbitMqConnection
     {
-        private IConnection _connection;
-        private bool _disposed;
-        private readonly IConnectionFactory _connectionFactory;
-        private readonly ILogger<RabbitMqConnection> _logger;
-        private readonly int _retryCount;
-        private readonly object _syncRoot = new object();
+        private readonly ConnectionFactory _factory;
+        private readonly ILogger _logger;
+        private readonly ResiliencePipeline _connectRetry;
+        private readonly SemaphoreSlim _lock = new(1, 1);
+        private volatile IConnection _connection;
+        private volatile bool _disposed;
 
-        /// <summary>
-        /// Create default Rabbit connection
-        /// </summary>
-        /// <param name="logger"></param>
-        /// <param name="option"></param>
-        public RabbitMqConnection(
-            ILogger<RabbitMqConnection> logger,
-            IOptions<RabbitMqOption> option)
+        public RabbitMqConnection(ILogger<RabbitMqConnection> logger, IOptions<RabbitMqOption> option)
         {
-            var optVal = option.Value;
-            _connectionFactory = new ConnectionFactory
+            _logger = logger;
+            var options = option.Value;
+            _factory = new ConnectionFactory
             {
-                HostName = optVal.Server ?? throw new ArgumentNullException(nameof(optVal.Server)),
-                Port = optVal.Port
+                HostName = options.Server ?? throw new ArgumentException("Server is required", nameof(option)),
+                Port = options.Port,
+                ClientProvidedName = options.Client
             };
-            if (!string.IsNullOrEmpty(optVal.Username))
-                _connectionFactory.UserName = optVal.Username;
-            if (!string.IsNullOrEmpty(optVal.Password))
-                _connectionFactory.Password = optVal.Password;
-            if (!string.IsNullOrEmpty(optVal.VirtualHost))
-                _connectionFactory.VirtualHost = optVal.VirtualHost;
-            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-            _retryCount = optVal.RetryCount;
-        }
-        
-        private bool IsConnected
-            => _connection != null && _connection.IsOpen && !_disposed;
+            if (!string.IsNullOrEmpty(options.Username)) _factory.UserName = options.Username;
+            if (!string.IsNullOrEmpty(options.Password)) _factory.Password = options.Password;
+            if (!string.IsNullOrEmpty(options.VirtualHost)) _factory.VirtualHost = options.VirtualHost;
 
-        /// <inheritdoc />
-        public void Dispose()
+            _connectRetry = Retry.Build(options.RetryCount, new PredicateBuilder().Handle<BrokerUnreachableException>(),
+                _logger, "RabbitMQ is unreachable. Trying again");
+        }
+
+        public bool IsOpen => _connection is { IsOpen: true };
+
+        public async Task<IChannel> CreateChannelAsync(CreateChannelOptions options = null,
+            CancellationToken cancellationToken = default)
+        {
+            var connection = _connection ?? await Connect(cancellationToken);
+            return await connection.CreateChannelAsync(options, cancellationToken);
+        }
+
+        private async Task<IConnection> Connect(CancellationToken cancellationToken)
+        {
+            await _lock.WaitAsync(cancellationToken);
+            try
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                if (_connection != null) return _connection;
+
+                var connection = await _connectRetry.ExecuteAsync(
+                    async token => await _factory.CreateConnectionAsync(token), cancellationToken);
+                connection.ConnectionShutdownAsync += (_, args) =>
+                {
+                    if (!_disposed) _logger.LogWarning("RabbitMQ connection lost: {Reason}", args.ReplyText);
+                    return Task.CompletedTask;
+                };
+                connection.RecoverySucceededAsync += (_, _) =>
+                {
+                    _logger.LogInformation("RabbitMQ connection restored");
+                    return Task.CompletedTask;
+                };
+                _logger.LogInformation("Connected to RabbitMQ at {Host}", connection.Endpoint.HostName);
+                return _connection = connection;
+            }
+            finally
+            {
+                _lock.Release();
+            }
+        }
+
+        public async ValueTask DisposeAsync()
         {
             if (_disposed) return;
             _disposed = true;
-            try
-            {
-                _connection?.Dispose();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogCritical(ex.ToString());
-            }
+            if (_connection != null) await _connection.DisposeAsync();
+            GC.SuppressFinalize(this);
         }
 
-        private bool TryConnect()
+        public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
+    }
+
+    internal static class Retry
+    {
+        public static ResiliencePipeline Build(int count, PredicateBuilder<object> shouldHandle, ILogger logger, string message)
         {
-            _logger.LogInformation("RabbitMQ Client is trying to connect");
-            lock (_syncRoot)
+            if (count < 1) return ResiliencePipeline.Empty;
+            return new ResiliencePipelineBuilder().AddRetry(new RetryStrategyOptions
             {
-                var policy = Policy.Handle<SocketException>()
-                    .Or<BrokerUnreachableException>()
-                    .WaitAndRetry(_retryCount, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)),
-                        (ex, time) =>
-                        {
-                            _logger.LogWarning(ex.ToString());
-                        });
-
-                policy.Execute(() =>
+                ShouldHandle = shouldHandle,
+                MaxRetryAttempts = count,
+                BackoffType = DelayBackoffType.Exponential,
+                Delay = TimeSpan.FromSeconds(2),
+                OnRetry = args =>
                 {
-                    _connection = _connectionFactory.CreateConnection();
-                });
-
-                if (!IsConnected)
-                {
-                    _logger.LogCritical("FATAL ERROR: RabbitMQ connections could not be created and opened");
-                    return false;
+                    logger.LogWarning(args.Outcome.Exception, "{Message}", message);
+                    return default;
                 }
-
-                _connection.ConnectionShutdown += OnConnectionShutdown;
-                _connection.CallbackException += OnCallbackException;
-                _connection.ConnectionBlocked += OnConnectionBlocked;
-
-                _logger.LogInformation(
-                    $"RabbitMQ persistent connection acquired a connection {_connection.Endpoint.HostName} and is subscribed to failure events");
-                return true;
-            }
+            }).Build();
         }
-
-        public void VerifyConnection()
-        {
-            if(!IsConnected && !TryConnect())
-                throw new Exception("Unable to connect to Rabbit MQ");
-        }
-        
-        public IModel CreateModel()
-        {
-            VerifyConnection();
-            return _connection.CreateModel();
-        }
-
-        #region private methods
-
-        private void OnConnectionBlocked(object sender, ConnectionBlockedEventArgs e)
-        {
-            if (_disposed) return;
-            _logger.LogWarning("A RabbitMQ connection is shutdown. Trying to re-connect...");
-            TryConnect();
-        }
-
-        private void OnCallbackException(object sender, CallbackExceptionEventArgs e)
-        {
-            if (_disposed) return;
-            _logger.LogWarning("A RabbitMQ connection throw exception. Trying to re-connect...");
-            TryConnect();
-        }
-
-        private void OnConnectionShutdown(object sender, ShutdownEventArgs reason)
-        {
-            if (_disposed) return;
-            _logger.LogWarning("A RabbitMQ connection is on shutdown. Trying to re-connect...");
-            TryConnect();
-        }
-
-        #endregion
     }
 }

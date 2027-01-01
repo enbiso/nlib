@@ -101,6 +101,12 @@ public class EventBusTests
             provider.GetRequiredService<IEventProcessor>().ProcessEvent(nameof(Ping), Valid));
     }
 
+    [Fact]
+    public void Failed_events_are_kept_by_default()
+    {
+        Assert.Equal(EventFailureMode.DeadLetter, new EventBusOptions().FailureMode);
+    }
+
     private static EventProcessor Processor(EventFailureMode mode, params IEventHandler[] handlers) =>
         new(handlers, NullLogger<EventProcessor>.Instance, new EventTypeManager(), Options.Create(new EventBusOptions
         {

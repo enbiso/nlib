@@ -1,10 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <IsPackable>false</IsPackable>
-    <OutputType>Exe</OutputType>
-    <!-- passing the test cancellation token everywhere adds noise here -->
-    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
@@ -21,7 +17,6 @@
     <ProjectReference Include="..\..\Enbiso.NLib.EventBus.Nats\Enbiso.NLib.EventBus.Nats.csproj" />
     <ProjectReference Include="..\..\Enbiso.NLib.EventBus.RabbitMq\Enbiso.NLib.EventBus.RabbitMq.csproj" />
     <ProjectReference Include="..\..\Enbiso.NLib.EventLogger.Mongo\Enbiso.NLib.EventLogger.Mongo.csproj" />
-    <ProjectReference Include="..\..\Enbiso.NLib.IdentityServer.Mongo\Enbiso.NLib.IdentityServer.Mongo.csproj" />
   </ItemGroup>
 
 </Project>

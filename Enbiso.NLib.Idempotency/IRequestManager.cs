@@ -1,36 +1,29 @@
-﻿using System;
+using System;
 using System.Threading.Tasks;
 
 namespace Enbiso.NLib.Idempotency
 {
-    /// <summary>
-    /// Request Manager Interface
-    /// </summary>
     public interface IRequestManager
     {
         /// <summary>
-        /// Find Async
+        /// Find a request
         /// </summary>
-        /// <param name="id"></param>
-        /// <returns></returns>
         Task<RequestLog> FindAsync(Guid id);
 
         /// <summary>
-        /// Create request for command
+        /// Claim a request before doing its work
         /// </summary>
-        /// <typeparam name="T"></typeparam>
-        /// <param name="id"></param>
-        /// <param name="response"></param>
-        /// <returns></returns>
-        Task CreateRequestForAsync<T>(Guid id, string response);
+        /// <returns>False if the request is already in progress or finished</returns>
+        Task<bool> TryStartAsync(Guid id, string name);
 
         /// <summary>
-        /// Create Request Log by name
+        /// Store the response of a claimed request
         /// </summary>
-        /// <param name="id"></param>
-        /// <param name="name"></param>
-        /// <param name="response"></param>
-        /// <returns></returns>
-        Task CreateRequestAsync(Guid id, string name, string response);
+        Task CompleteAsync(Guid id, string response);
+
+        /// <summary>
+        /// Release a claimed request that failed, so it can be sent again
+        /// </summary>
+        Task CancelAsync(Guid id);
     }
 }

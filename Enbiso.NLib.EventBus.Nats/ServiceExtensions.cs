@@ -1,7 +1,6 @@
 ﻿using System;
 using Enbiso.NLib.EventBus.Nats.JetStream;
 using Microsoft.Extensions.DependencyInjection;
-using NATS.Client;
 
 namespace Enbiso.NLib.EventBus.Nats
 {
@@ -17,15 +16,14 @@ namespace Enbiso.NLib.EventBus.Nats
             services.Configure(option);
 
             services.AddEventBus();
-            services.AddSingleton<ConnectionFactory>();
-            services.AddSingleton<INatsConnection, NatsConnection>();
+            services.AddSingleton<NatsEventBusConnection>();
 
             var opts = new NatsOptions();
             option.Invoke(opts);
             
             if (opts.EnableJetStream)
             {
-                services.AddSingleton<IJetStreamConnection, JetStreamConnection>();
+                services.AddSingleton<JetStreamStreams>();
                 services.AddSingleton<IEventPublisher, JetStreamEventPublisher>();
                 services.AddSingleton<IEventSubscriber, JetStreamEventSubscriber>();
             }

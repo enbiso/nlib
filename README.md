@@ -3,7 +3,9 @@
 [![CI](https://github.com/enbiso/nlib/actions/workflows/ci.yaml/badge.svg)](https://github.com/enbiso/nlib/actions/workflows/ci.yaml)
 [![NuGet](https://img.shields.io/nuget/v/Enbiso.NLib.EventBus)](https://www.nuget.org/profiles/enbiso)
 
-Small .NET libraries for building microservices: domain building blocks, CQRS, an event bus, idempotency and API helpers. Install only the packages you need.
+Small .NET libraries for building microservices: domain building blocks, CQRS, an event bus, idempotency and API helpers. Install only the packages you need. They target .NET 10 and .NET 11.
+
+Upgrading from 10.x? See the [changelog](https://github.com/enbiso/nlib/blob/main/CHANGELOG.md).
 
 ## Packages
 
@@ -29,7 +31,6 @@ Small .NET libraries for building microservices: domain building blocks, CQRS, a
 | | `Enbiso.NLib.HttpContextService` | Read claims, route, query and JSON body values |
 | | `Enbiso.NLib.OpenApi` | Swashbuckle setup and schema extension attributes |
 | | `Enbiso.NLib.RestClient` | HTTP client with OAuth client credentials |
-| Identity | `Enbiso.NLib.IdentityServer.Mongo` | MongoDB stores for Duende IdentityServer (deprecated, not part of 11.0) |
 
 ## Examples
 
@@ -51,6 +52,25 @@ services.AddCqrs(typeof(CreateOrderHandler).Assembly);
 
 // inject ICommandBus
 var response = await commandBus.Send(new CreateOrder("Ada"));
+```
+
+To run code around every command, register an `ICommandBehavior<,>`:
+
+```csharp
+public class TimingBehavior<TCommand, TResponse> : ICommandBehavior<TCommand, TResponse>
+    where TCommand : ICommand<TResponse>
+    where TResponse : ICommandResponse
+{
+    public async Task<TResponse> Handle(TCommand command, CommandHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var response = await next();
+        Console.WriteLine($"{typeof(TCommand).Name} took {Stopwatch.GetElapsedTime(started)}");
+        return response;
+    }
+}
+
+services.AddTransient(typeof(ICommandBehavior<,>), typeof(TimingBehavior<,>));
 ```
 
 ### Events
@@ -84,7 +104,7 @@ await events.PublishToBus(new OrderPlaced { Customer = "Ada" });
 
 #### When a handler fails
 
-By default a failed event is logged and dropped. To retry it and then keep it for later:
+A failed handler is retried. If it keeps failing, the event is moved to a dead-letter queue or stream. These are the defaults:
 
 ```csharp
 services.AddEventBus(options =>
@@ -101,7 +121,7 @@ services.AddEventBus(options =>
 | NATS JetStream | Stream `{Client}-dead-letter`, or `DeadLetterStream` |
 | Core NATS | Nowhere. They are logged and dropped |
 
-Retries hold up the consumer, so keep the delays short. Only the failed handler is retried.
+Set `FailureMode` to `Discard` to log and drop failed events instead. Retries hold up the consumer, so keep the delays short. Only the failed handler is retried.
 
 ### Attribute-based registration
 
@@ -114,14 +134,14 @@ services.AddServices(typeof(SystemClock));
 
 ## Development
 
-Needs the .NET SDK version in `global.json`.
+Needs the .NET SDK version in `global.json`, and the .NET 10 runtime to run the tests on both targets.
 
 ```bash
 dotnet build
 dotnet test   # the integration tests need Docker
 ```
 
-Pull requests are built and tested by CI. To release, push a version tag that is on `main`, for example `v10.1.0`. The release workflow publishes the packages to NuGet and creates the GitHub release.
+Pull requests are built and tested by CI. To release, push a version tag that is on `main`, for example `v11.0.0`. The release workflow publishes the packages to NuGet and creates the GitHub release.
 
 Changes are listed in [CHANGELOG.md](https://github.com/enbiso/nlib/blob/main/CHANGELOG.md).
 

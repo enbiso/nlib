@@ -2,8 +2,8 @@ using System.Text;
 using Enbiso.NLib.EventBus;
 using Enbiso.NLib.EventBus.Nats;
 using Microsoft.Extensions.DependencyInjection;
-using NATS.Client;
 using NATS.Client.JetStream;
+using NATS.Client.JetStream.Models;
 using Testcontainers.Nats;
 using Xunit;
 
@@ -31,7 +31,7 @@ public class NatsTests : IAsyncLifetime
         await Start(jetStream);
         var sent = new OrderPlaced { Customer = "Ada" };
 
-        PublishRaw("not json");
+        await PublishRaw("not json");
         await Publish(sent);
 
         Assert.Equal(sent.EventId, (await _handler.Received("Ada")).EventId);
@@ -46,22 +46,33 @@ public class NatsTests : IAsyncLifetime
         await Publish(new OrderPlaced { Customer = "Grace" });
         await _handler.Received("Grace");
 
-        var management = Connection.CreateJetStreamManagementContext();
-        var message = await Wait.For(() => management.GetStreamNames().Contains("billing-dead-letter") &&
-                                           management.GetStreamInfo("billing-dead-letter").State.Messages > 0
-            ? management.GetMessage("billing-dead-letter", 1)
-            : null);
+        var stream = await Connection.JetStream.GetStreamAsync("billing-dead-letter");
+        var message = (await stream.GetAsync(new StreamMsgGetRequest { Seq = 1 })).Message;
         Assert.Equal("billing-dead-letter.OrderPlaced", message.Subject);
-        Assert.Equal("Handler failed", message.Headers["x-error"]);
-        Assert.Contains(OrderPlacedHandler.Failing, Encoding.UTF8.GetString(message.Data));
+        Assert.Contains("x-error: Handler failed", Encoding.UTF8.GetString(Convert.FromBase64String(message.Hdrs)));
+        Assert.Contains(OrderPlacedHandler.Failing, Encoding.UTF8.GetString(message.Data.Span));
     }
 
-    private IConnection Connection => _provider.GetRequiredService<INatsConnection>().GetConnection();
+    [Fact]
+    public async Task JetStream_recovers_when_its_stream_is_lost()
+    {
+        await Start(jetStream: true);
+        await Connection.JetStream.DeleteStreamAsync("orders");
+
+        await Wait.For(async () =>
+        {
+            try { await Publish(new OrderPlaced { Customer = "Linus" }); } catch (Exception) { return null; }
+            return await _handler.TryReceived("Linus");
+        });
+    }
+
+    private NatsEventBusConnection Connection => _provider.GetRequiredService<NatsEventBusConnection>();
 
     private Task Publish(OrderPlaced @event) =>
         _provider.GetRequiredService<IEventService>().PublishToBus(@event);
 
-    private void PublishRaw(string body) => Connection.Publish("orders.OrderPlaced", Encoding.UTF8.GetBytes(body));
+    private async Task PublishRaw(string body) =>
+        await Connection.Client.PublishAsync("orders.OrderPlaced", Encoding.UTF8.GetBytes(body));
 
     private async Task Start(bool jetStream)
     {

@@ -1,129 +1,126 @@
 using System;
-using System.Text;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using NATS.Client;
+using NATS.Client.Core;
 using NATS.Client.JetStream;
 
 namespace Enbiso.NLib.EventBus.Nats.JetStream
 {
     public class JetStreamEventSubscriber: IEventSubscriber
     {
-        private readonly IJetStreamConnection _jsConnection;
-        private readonly INatsConnection _natsConnection;
+        private static readonly TimeSpan RestartDelay = TimeSpan.FromSeconds(1);
+
+        private readonly NatsEventBusConnection _connection;
+        private readonly JetStreamStreams _streams;
         private readonly IEventProcessor _eventProcessor;
         private readonly NatsOptions _options;
+        private readonly EventBusOptions _eventBusOptions;
         private readonly ILogger _logger;
         private readonly CancellationTokenSource _disposed = new();
 
-        public JetStreamEventSubscriber(IJetStreamConnection jsConnection, IOptions<NatsOptions> options,
-            IEventProcessor eventProcessor, INatsConnection natsConnection)
-            : this(jsConnection, options, eventProcessor, natsConnection, NullLogger<JetStreamEventSubscriber>.Instance)
+        public JetStreamEventSubscriber(NatsEventBusConnection connection, JetStreamStreams streams,
+            IOptions<NatsOptions> options, IOptions<EventBusOptions> eventBusOptions, IEventProcessor eventProcessor,
+            ILogger<JetStreamEventSubscriber> logger)
         {
-        }
-
-        public JetStreamEventSubscriber(IJetStreamConnection jsConnection, IOptions<NatsOptions> options,
-            IEventProcessor eventProcessor, INatsConnection natsConnection, ILogger<JetStreamEventSubscriber> logger)
-        {
-            _jsConnection = jsConnection;
+            _connection = connection;
+            _streams = streams;
             _eventProcessor = eventProcessor;
-            _natsConnection = natsConnection;
             _options = options.Value;
+            _eventBusOptions = eventBusOptions.Value;
             _logger = logger;
         }
 
-        public void Dispose()
-        {
-            _disposed.Cancel();
-            _natsConnection?.Dispose();
-            _jsConnection?.Dispose();
-        }
-
-        public Task Subscribe(CancellationToken token = default)
+        /// <summary>
+        /// Start receiving events. They stop when the token is cancelled.
+        /// </summary>
+        public async Task Subscribe(CancellationToken token = default)
         {
             var stop = CancellationTokenSource.CreateLinkedTokenSource(token, _disposed.Token).Token;
-            _jsConnection.Connected += conn =>
+            foreach (var exchange in _options.Exchanges ?? Array.Empty<string>())
             {
-                foreach (var exchange in _options.Exchanges ?? Array.Empty<string>())
-                {
-                    _jsConnection.VerifyJetStream(exchange);
-
-                    var js = _jsConnection.GetJetStream();
-                    var pullOptions = PullSubscribeOptions.Builder()
-                        .WithDurable($"{_options.Client}_{exchange}")
-                        .Build();
-                    var sub = js.PullSubscribe($"{exchange}.>", pullOptions);
-
-                    Task.Run(() => Poll(conn, sub, exchange, stop), stop);
-                }
-            };
-            _natsConnection.VerifyConnection();
-            return Task.CompletedTask;
+                var consumer = await GetConsumer(exchange, stop);
+                for (var i = 0; i < Math.Max(1, _eventBusOptions.MaxConcurrency); i++)
+                    _ = Task.Run(() => Consume(consumer, exchange, stop), CancellationToken.None);
+            }
         }
 
-        private async Task Poll(IConnection connection, IJetStreamPullSubscription subscription, string exchange,
-            CancellationToken stop)
+        private async Task<INatsJSConsumer> GetConsumer(string exchange, CancellationToken token)
         {
-            // a closed connection never comes back. The Connected event starts a new poll for its replacement
-            while (!stop.IsCancellationRequested && !connection.IsClosed())
+            await _streams.EnsureExchange(exchange, token);
+            return await _streams.EnsureConsumer(exchange, $"{_options.Client}_{exchange}", token);
+        }
+
+        private async Task Consume(INatsJSConsumer consumer, string exchange, CancellationToken stop)
+        {
+            var consumeOptions = new NatsJSConsumeOpts
+            {
+                MaxMsgs = Math.Max(1, _options.PollBatchSize),
+                // the server doesn't accept less than a second
+                Expires = TimeSpan.FromMilliseconds(Math.Max(1000, _options.PollWaitMills))
+            };
+
+            while (!stop.IsCancellationRequested)
             {
                 try
                 {
-                    foreach (var message in subscription.Fetch(_options.PollBatchSize, _options.PollWaitMills))
-                        await Process(message, GetEventName(message.Subject, exchange));
+                    consumer ??= await GetConsumer(exchange, stop);
+                    await foreach (var message in consumer.ConsumeAsync<byte[]>(opts: consumeOptions, cancellationToken: stop))
+                        await Process(message, EventName.FromSubject(message.Subject, exchange), stop);
                 }
-                catch (Exception e) when (!stop.IsCancellationRequested)
+                catch (OperationCanceledException) when (stop.IsCancellationRequested)
                 {
-                    _logger.LogError(e, "Polling {Exchange} failed. Trying again", exchange);
-                    await Task.Delay(TimeSpan.FromSeconds(1), stop);
+                    return;
                 }
+                catch (Exception e)
+                {
+                    // for example, a stream in memory is gone after the server restarts
+                    _logger.LogError(e, "Consuming {Exchange} failed. Trying again", exchange);
+                }
+
+                _streams.Forget();
+                consumer = null;
+                await Task.Delay(RestartDelay, stop).ContinueWith(_ => { }, CancellationToken.None);
             }
         }
 
-        private async Task Process(Msg message, string eventName)
+        private async Task Process(INatsJSMsg<byte[]> message, string eventName, CancellationToken stop)
         {
             try
             {
-                await _eventProcessor.ProcessEvent(eventName, message.Data);
+                await _eventProcessor.ProcessEvent(eventName, message.Data ?? []);
             }
             catch (EventProcessingException e)
             {
-                DeadLetter(message, eventName, e);
+                await DeadLetter(message, eventName, e, stop);
             }
 
-            message.Ack();
+            await message.AckAsync(cancellationToken: stop);
         }
 
-        private void DeadLetter(Msg message, string eventName, EventProcessingException error)
+        private async Task DeadLetter(INatsJSMsg<byte[]> message, string eventName, EventProcessingException error, CancellationToken stop)
         {
             var stream = _options.DeadLetterStream ?? $"{_options.Client}-dead-letter".Replace('.', '-');
-            _jsConnection.VerifyDeadLetterStream(stream);
+            await _streams.EnsureDeadLetter(stream, stop);
 
-            var headers = new MsgHeader
+            var headers = new NatsHeaders
             {
                 ["x-event-name"] = eventName,
                 ["x-subject"] = message.Subject,
                 ["x-error"] = SingleLineAscii(error.InnerException?.Message ?? error.Message)
             };
-            _jsConnection.GetJetStream().Publish(new Msg($"{stream}.{eventName}", null, headers, message.Data));
+            var ack = await _connection.JetStream.PublishAsync($"{stream}.{eventName}", message.Data ?? [],
+                headers: headers, cancellationToken: stop);
+            ack.EnsureSuccess();
             _logger.LogWarning("Moved {EventName} to {DeadLetterStream}", eventName, stream);
         }
 
         // NATS header values can't contain line breaks or non-ASCII characters
-        private static string SingleLineAscii(string value)
-        {
-            var result = new StringBuilder(value.Length);
-            foreach (var c in value)
-                result.Append(c is >= ' ' and <= '~' ? c : ' ');
-            return result.ToString();
-        }
+        private static string SingleLineAscii(string value) =>
+            string.Concat(value.Select(c => c is >= ' ' and <= '~' ? c : ' '));
 
-        private static string GetEventName(string subject, string exchange) =>
-            subject.StartsWith(exchange)
-                ? subject[(exchange.Length + 1)..]
-                : subject;
+        public void Dispose() => _disposed.Cancel();
     }
 }

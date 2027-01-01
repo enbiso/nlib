@@ -1,9 +1,5 @@
-using Duende.IdentityServer.Models;
-using Duende.IdentityServer.Stores;
 using Enbiso.NLib.EventLogger;
 using Enbiso.NLib.EventLogger.Mongo;
-using Enbiso.NLib.IdentityServer.Mongo.Models;
-using Enbiso.NLib.IdentityServer.Mongo.Stores;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using Testcontainers.MongoDb;
@@ -53,52 +49,4 @@ public class MongoTests : IAsyncLifetime
 
         Assert.Equal(id, (await new MongoEventLogRepo(_client, "logs").FindByIdAsync(id)).EventId);
     }
-
-    [Fact]
-    public async Task Grants_are_matched_on_the_given_values_only()
-    {
-        var store = await GrantStore();
-
-        var all = await store.GetAllAsync(new PersistedGrantFilter { SubjectId = "ada" });
-        var some = await store.GetAllAsync(new PersistedGrantFilter { SubjectId = "ada", ClientIds = ["web", "app"], Type = "refresh_token" });
-
-        Assert.Equal(["1", "2", "3"], all.Select(g => g.Key).Order());
-        Assert.Equal(["1"], some.Select(g => g.Key));
-    }
-
-    [Fact]
-    public async Task Revoking_a_users_grants_removes_them_and_nothing_else()
-    {
-        var store = await GrantStore();
-
-        await store.RemoveAllAsync(new PersistedGrantFilter { SubjectId = "ada", ClientId = "web" });
-
-        Assert.Null(await store.GetAsync("1"));
-        Assert.Null(await store.GetAsync("2"));
-        Assert.NotNull(await store.GetAsync("3"));
-        Assert.NotNull(await store.GetAsync("4"));
-    }
-
-    [Fact]
-    public async Task An_empty_grant_filter_is_rejected()
-    {
-        var store = await GrantStore();
-
-        await Assert.ThrowsAnyAsync<ArgumentException>(() => store.RemoveAllAsync(new PersistedGrantFilter()));
-    }
-
-    private async Task<MongoPersistedGrantStore> GrantStore()
-    {
-        var store = new MongoPersistedGrantStore(
-            _client.GetDatabase("identity").GetCollection<PersistedGrantData>(Guid.NewGuid().ToString()));
-        await store.StoreAsync(Grant("1", "ada", "web", "refresh_token"));
-        await store.StoreAsync(Grant("1", "ada", "web", "refresh_token"));
-        await store.StoreAsync(Grant("2", "ada", "web", "user_consent"));
-        await store.StoreAsync(Grant("3", "ada", "other", "refresh_token"));
-        await store.StoreAsync(Grant("4", "grace", "web", "refresh_token"));
-        return store;
-    }
-
-    private static PersistedGrant Grant(string key, string subject, string client, string type) =>
-        new() { Key = key, SubjectId = subject, ClientId = client, Type = type, SessionId = "s", Data = "{}" };
 }

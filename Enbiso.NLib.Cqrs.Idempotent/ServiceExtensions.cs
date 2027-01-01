@@ -1,6 +1,7 @@
 ﻿using System.Reflection;
 using Enbiso.NLib.Idempotency;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Enbiso.NLib.Cqrs.Idempotent
 {
@@ -17,7 +18,7 @@ namespace Enbiso.NLib.Cqrs.Idempotent
         {
             services.AddIdempotency();
             services.AddCqrs(assemblies);
-            services.AddScoped<IIdempotentCommandBus, IdempotentCommandBus>();
+            services.TryAddScoped<IIdempotentCommandBus, IdempotentCommandBus>();
             return services;
         }
     }

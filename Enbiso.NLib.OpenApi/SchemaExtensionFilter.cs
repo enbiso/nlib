@@ -1,51 +1,50 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Enbiso.NLib.OpenApi.Attributes;
 using Enbiso.NLib.OpenApi.Attributes.Actions;
-using Microsoft.OpenApi.Any;
-using Microsoft.OpenApi.Interfaces;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace Enbiso.NLib.OpenApi
 {
+    /// <summary>
+    /// Writes the <see cref="ExtAttribute"/>s of a type and its properties to the schema
+    /// </summary>
     public class SchemaExtensionFilter : ISchemaFilter
     {
-        public void Apply(OpenApiSchema schema, SchemaFilterContext context)
+        public void Apply(IOpenApiSchema schema, SchemaFilterContext context)
         {
-            var type = context.Type;
-            var attributes = type.GetCustomAttributes(false).OfType<ExtAttribute>();
-            
-            foreach (var attribute in attributes)
-                schema.Extensions.Add(attribute);
+            AddExtensions(schema, context.Type);
 
-            var properties = type.GetProperties();
-            foreach (var property in properties)
+            foreach (var property in context.Type.GetProperties())
             {
-                var propAttributes = property.GetCustomAttributes(false).OfType<ExtAttribute>();
-                foreach (var attribute in propAttributes)
-                {
-                    var key = char.ToLowerInvariant(property.Name[0]) + property.Name.Substring(1);
-                    schema.Properties[key]?.Extensions.Add(attribute);
-                }
+                var name = property.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name ??
+                           JsonNamingPolicy.CamelCase.ConvertName(property.Name);
+                if (schema.Properties != null && schema.Properties.TryGetValue(name, out var propertySchema))
+                    AddExtensions(propertySchema, property);
             }
         }
-    }
-    internal static class DictionaryExtensions
-    {
-        internal static void Add(this IDictionary<string, IOpenApiExtension> dictionary, ExtAttribute attribute)
+
+        private static void AddExtensions(IOpenApiSchema schema, MemberInfo member)
         {
-            var value = attribute.Value;
-            if (attribute is ExtActionAttribute)
+            // OpenAPI ignores anything next to a reference
+            if (schema is not OpenApiSchema target) return;
+
+            foreach (var attribute in member.GetCustomAttributes(false).OfType<ExtAttribute>())
             {
-                if (dictionary.ContainsKey(attribute.Name))
-                {
-                    (dictionary[attribute.Name] as OpenApiArray)?.Add(attribute.Value);
-                    return;
-                }
-                value = new OpenApiArray { attribute.Value };
+                target.Extensions ??= new Dictionary<string, IOpenApiExtension>();
+                if (attribute is not ExtActionAttribute)
+                    target.Extensions[attribute.Name] = new JsonNodeExtension(attribute.Value);
+                else if (target.Extensions.TryGetValue(attribute.Name, out var existing) &&
+                         existing is JsonNodeExtension { Node: JsonArray actions })
+                    actions.Add(attribute.Value);
+                else
+                    target.Extensions[attribute.Name] = new JsonNodeExtension(new JsonArray(attribute.Value));
             }
-            dictionary.Add(attribute.Name, value);
         }
     }
 }

@@ -27,7 +27,12 @@ public class EventBusOptions
     /// <summary>
     /// What to do with a received event that can't be processed
     /// </summary>
-    public EventFailureMode FailureMode { get; set; } = EventFailureMode.Discard;
+    public EventFailureMode FailureMode { get; set; } = EventFailureMode.DeadLetter;
+
+    /// <summary>
+    /// How many events of a subscription are processed at the same time. Events keep their order only when this is 1.
+    /// </summary>
+    public int MaxConcurrency { get; set; } = 1;
 
     /// <summary>
     /// How many times a handler is called before the event counts as failed. Used by <see cref="EventFailureMode.DeadLetter"/>.
