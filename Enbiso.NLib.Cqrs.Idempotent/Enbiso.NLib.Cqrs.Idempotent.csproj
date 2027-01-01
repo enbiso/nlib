@@ -1,40 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <PackageId>Enbiso.NLib.Cqrs.Idempotent</PackageId>
-    
-    <PackageVersion Condition=" '$(PACKAGE_VERSION)' == '' ">0.0.1-local</PackageVersion>
-    <PackageVersion Condition=" '$(PACKAGE_VERSION)' != '' ">$(PACKAGE_VERSION)</PackageVersion>
-    
-    <Company>enbiso</Company>
-    <Authors>Faraj Farook</Authors>
     <Description>Simple Idempotent CQRS</Description>
-    <Copyright>$(PACKAGE_COPYRIGHT)</Copyright>
-    <PackageTags>Enbiso Enbiso.NLib CQRS Idempotent</PackageTags>
-    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <NeutralLanguage>en-AU</NeutralLanguage>
-    <Owners>enbiso</Owners>    
-    <PackageReleaseNotes>Initial Release</PackageReleaseNotes>
-    <Summary>Enbiso - Simple Idempotent CQRS .NET Standard</Summary>
-    <Title>Simple Idempotent CQRS</Title>
-    <PackageIcon>logo.png</PackageIcon>
-    <PackageProjectUrl>$(PACKAGE_PROJECT)</PackageProjectUrl>
-    <RepositoryUrl>$(PACKAGE_REPO)</RepositoryUrl>
-    <LangVersion>default</LangVersion>
+    <PackageTags>enbiso nlib cqrs idempotent</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Text.Json" Version="10.0.2" />
+    <PackageReference Include="System.Text.Json" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Enbiso.NLib.Cqrs\Enbiso.NLib.Cqrs.csproj" />
     <ProjectReference Include="..\Enbiso.NLib.Idempotency\Enbiso.NLib.Idempotency.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Include="../logo.png" Pack="true" PackagePath="" />
   </ItemGroup>
 
 </Project>

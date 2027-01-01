@@ -1,39 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <PackageId>Enbiso.NLib.EventInfo</PackageId>
 
-    <PackageVersion Condition=" '$(PACKAGE_VERSION)' == '' ">0.0.1-local</PackageVersion>
-    <PackageVersion Condition=" '$(PACKAGE_VERSION)' != '' ">$(PACKAGE_VERSION)</PackageVersion>
-    
-    <Authors>Faraj Farook</Authors>
-    <Description>EventInfo for integration events</Description>
-    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
-    <Copyright>$(PACKAGE_COPYRIGHT)</Copyright>
-    <PackageTags>Enbiso Enbiso.NLib EventInfo</PackageTags>
-    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <NeutralLanguage>en-AU</NeutralLanguage>
-    <Owners>enbiso</Owners>    
-    <PackageReleaseNotes>Initial Release</PackageReleaseNotes>
-    <Summary>Enbiso - EventInfo for integration events in .NET</Summary>
-    <Title>EventInfo for integration events</Title>
-    
-    <PackageIcon>logo.png</PackageIcon>
-    <PackageProjectUrl>$(PACKAGE_PROJECT)</PackageProjectUrl>
-    <RepositoryUrl>$(PACKAGE_REPO)</RepositoryUrl>
-    <LangVersion>default</LangVersion>
+  <PropertyGroup>
+    <Description>Endpoint that lists the integration events of an application</Description>
+    <PackageTags>enbiso nlib eventinfo</PackageTags>
   </PropertyGroup>
-  
+
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
-  
-  <ItemGroup>
-    <None Include="../logo.png" Pack="true" PackagePath="" />
-  </ItemGroup>
-  
+
   <ItemGroup>
     <ProjectReference Include="..\Enbiso.NLib.EventBus.Abstractions\Enbiso.NLib.EventBus.Abstractions.csproj" />
   </ItemGroup>
-  
+
 </Project>

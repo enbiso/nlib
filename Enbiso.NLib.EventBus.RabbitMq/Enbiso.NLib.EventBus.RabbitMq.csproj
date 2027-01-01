@@ -1,42 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <PackageId>Enbiso.NLib.EventBus.RabbitMq</PackageId>
 
-    <PackageVersion Condition=" '$(PACKAGE_VERSION)' == '' ">0.0.1-local</PackageVersion>
-    <PackageVersion Condition=" '$(PACKAGE_VERSION)' != '' ">$(PACKAGE_VERSION)</PackageVersion>
-    
-    <Authors>Faraj Farook</Authors>
-    <Description>RabbitMq Implementation of EventBus</Description>
-    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
-    <Copyright>$(PACKAGE_COPYRIGHT)</Copyright>
-    <PackageTags>Enbiso Enbiso.NLib EventBus RabbitMq</PackageTags>
-    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <NeutralLanguage>en-AU</NeutralLanguage>
-    <Owners>enbiso</Owners>    
-    <PackageReleaseNotes>Initial Release</PackageReleaseNotes>
-    <Summary>Enbiso - RabbitMq Implementation of EventBus in .NET Standard</Summary>
-    <Title>RabbitMq Impl EventBus</Title>
-    
-    <PackageIcon>logo.png</PackageIcon>
-    <PackageProjectUrl>$(PACKAGE_PROJECT)</PackageProjectUrl>
-    <RepositoryUrl>$(PACKAGE_REPO)</RepositoryUrl>
-    <LangVersion>default</LangVersion>
+  <PropertyGroup>
+    <Description>Event bus implementation for RabbitMQ</Description>
+    <PackageTags>enbiso nlib eventbus rabbitmq</PackageTags>
   </PropertyGroup>
-  
+
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.2" />
-    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.2" />
-    <PackageReference Include="Polly" Version="7.2.4" />
-    <PackageReference Include="RabbitMQ.Client" Version="6.8.1" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Polly" />
+    <PackageReference Include="RabbitMQ.Client" />
   </ItemGroup>
-  
+
   <ItemGroup>
     <ProjectReference Include="..\Enbiso.NLib.EventBus\Enbiso.NLib.EventBus.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Include="../logo.png" Pack="true" PackagePath="" />
-  </ItemGroup>
-  
 </Project>
