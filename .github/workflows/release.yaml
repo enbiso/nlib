@@ -13,11 +13,6 @@ concurrency:
   group: release
   cancel-in-progress: false
 
-env:
-  PACKAGE_PROJECT: https://github.com/enbiso/nlib
-  PACKAGE_REPO: https://github.com/enbiso/nlib
-  PACKAGE_COPYRIGHT: Copyright (c) enbiso
-
 jobs:
   release:
     name: Test, publish and release
@@ -42,7 +37,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
 
       - name: Build
         run: dotnet build Enbiso.NLib.sln -c Release
@@ -51,7 +46,7 @@ jobs:
         run: dotnet test Enbiso.NLib.sln -c Release --no-build
 
       - name: Pack
-        run: dotnet pack Enbiso.NLib.sln -c Release --no-build -o artifacts
+        run: dotnet pack Enbiso.NLib.sln -c Release -o artifacts
 
       - name: Publish to NuGet
         run: dotnet nuget push "artifacts/*.nupkg" -s https://api.nuget.org/v3/index.json -k "$NUGET_API_KEY" --skip-duplicate

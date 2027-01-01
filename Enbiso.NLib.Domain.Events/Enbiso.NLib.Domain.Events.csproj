@@ -1,39 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <PackageId>Enbiso.NLib.Domain.Events</PackageId>
-
-    <PackageVersion Condition=" '$(PACKAGE_VERSION)' == '' ">0.0.1-local</PackageVersion>
-    <PackageVersion Condition=" '$(PACKAGE_VERSION)' != '' ">$(PACKAGE_VERSION)</PackageVersion>
-
-    <Company>enbiso</Company>
-    <Authors>Faraj Farook</Authors>
     <Description>Simple domain event library</Description>
-    <Copyright>$(PACKAGE_COPYRIGHT)</Copyright>
-    <PackageTags>Enbiso Enbiso.NLib Domain Event</PackageTags>
-    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <NeutralLanguage>en-AU</NeutralLanguage>
-    <Owners>enbiso</Owners>    
-    <PackageReleaseNotes>Initial Release</PackageReleaseNotes>
-    <Summary>Enbiso - Simple Domain event in .NET Standard</Summary>
-    <Title>Simple Domain Event</Title>
-    <PackageIcon>logo.png</PackageIcon>
-    <PackageProjectUrl>$(PACKAGE_PROJECT)</PackageProjectUrl>
-    <RepositoryUrl>$(PACKAGE_REPO)</RepositoryUrl>
-    <LangVersion>default</LangVersion>
+    <PackageTags>enbiso nlib domain event</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="MediatR" Version="14.0.0" />    
+    <PackageReference Include="MediatR" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Enbiso.NLib.Domain\Enbiso.NLib.Domain.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Include="../logo.png" Pack="true" PackagePath="" />
-  </ItemGroup>
-  
 </Project>

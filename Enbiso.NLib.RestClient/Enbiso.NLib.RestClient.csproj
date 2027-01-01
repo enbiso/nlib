@@ -1,38 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
-        <PackageId>Enbiso.NLib.RestClient</PackageId>
+  <PropertyGroup>
+    <Description>Simple REST Client with OpenID Connect Client Credential Security</Description>
+    <PackageTags>enbiso nlib restclient</PackageTags>
+  </PropertyGroup>
 
-        <PackageVersion Condition=" '$(PACKAGE_VERSION)' == '' ">0.0.1-local</PackageVersion>
-        <PackageVersion Condition=" '$(PACKAGE_VERSION)' != '' ">$(PACKAGE_VERSION)</PackageVersion>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="System.Text.Json" />
+  </ItemGroup>
 
-        <Authors>Faraj Farook</Authors>
-        <Description>Simple REST Client with OpenID Connect Client Credential Security</Description>
-        <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
-        <Copyright>$(PACKAGE_COPYRIGHT)</Copyright>
-        <PackageTags>Enbiso Enbiso.NLib RestClient</PackageTags>
-        <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-        <NeutralLanguage>en-AU</NeutralLanguage>
-        <Owners>enbiso</Owners>
-        <PackageReleaseNotes>Initial Release</PackageReleaseNotes>
-        <Summary>Enbiso - Simple REST Client with OpenID Connect Client Credential Security</Summary>
-        <Title>Simple REST Client</Title>
-
-        <PackageIcon>logo.png</PackageIcon>
-        <PackageProjectUrl>$(PACKAGE_PROJECT)</PackageProjectUrl>
-        <RepositoryUrl>$(PACKAGE_REPO)</RepositoryUrl>
-        <LangVersion>default</LangVersion>
-    </PropertyGroup>
-    
-    <ItemGroup>
-        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.2" />
-        <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.2" />
-        <PackageReference Include="System.Text.Json" Version="10.0.2" />
-    </ItemGroup>
-    
-    <ItemGroup>
-        <None Include="../logo.png" Pack="true" PackagePath="" />
-    </ItemGroup>
-    
 </Project>

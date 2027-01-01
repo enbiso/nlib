@@ -1,0 +1,31 @@
+<Project>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <NeutralLanguage>en-AU</NeutralLanguage>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Public members without XML docs -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <!-- PACKAGE_VERSION is set by the release workflow from the git tag -->
+  <PropertyGroup>
+    <Version>0.0.1-local</Version>
+    <Version Condition="'$(PACKAGE_VERSION)' != ''">$(PACKAGE_VERSION)</Version>
+    <Authors>Faraj Farook</Authors>
+    <Company>enbiso</Company>
+    <Copyright>Copyright (c) enbiso</Copyright>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/enbiso/nlib</PackageProjectUrl>
+    <PackageReleaseNotes>https://github.com/enbiso/nlib/releases</PackageReleaseNotes>
+    <RepositoryUrl>https://github.com/enbiso/nlib</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageIcon>logo.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+</Project>
