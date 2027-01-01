@@ -1,79 +1,109 @@
 # Enbiso NLib
 
-.Net Standard Libraries to build simple microservices
+[![CI](https://github.com/enbiso/nlib/actions/workflows/ci.yaml/badge.svg)](https://github.com/enbiso/nlib/actions/workflows/ci.yaml)
+[![NuGet](https://img.shields.io/nuget/v/Enbiso.NLib.EventBus)](https://www.nuget.org/profiles/enbiso)
 
-![Nugets CI/CD](https://github.com/enbiso/Enbiso.NLib/workflows/Nugets%20CI/CD/badge.svg)
+Small .NET libraries for building microservices: domain building blocks, CQRS, an event bus, idempotency and API helpers. Install only the packages you need.
 
-## Domain
+## Packages
 
-Simple domain seedwork libraries to use in DDD designs
+| Area | Package | What it does |
+|---|---|---|
+| Domain | `Enbiso.NLib.Domain` | Entities, repositories and unit of work |
+| | `Enbiso.NLib.Domain.Events` | Publish domain events raised by entities |
+| CQRS | `Enbiso.NLib.Cqrs` | Command bus with validation, logging and pre/post processors |
+| | `Enbiso.NLib.Cqrs.Idempotent` | Command bus that returns the stored response for a repeated request ID |
+| Dependency injection | `Enbiso.NLib.DependencyInjection` | Register services with attributes |
+| Event bus | `Enbiso.NLib.EventBus` | Event processing and subscriptions |
+| | `Enbiso.NLib.EventBus.Abstractions` | Interfaces and base types |
+| | `Enbiso.NLib.EventBus.Nats` | NATS and JetStream |
+| | `Enbiso.NLib.EventBus.RabbitMq` | RabbitMQ |
+| | `Enbiso.NLib.EventBus.AwsSns` | AWS SNS (publish only) |
+| | `Enbiso.NLib.EventInfo` | `/_events` endpoint that lists an application's events |
+| Event log | `Enbiso.NLib.EventLogger` | Record published events and their state |
+| | `Enbiso.NLib.EventLogger.EntityFramework` | Store the log with EF Core |
+| | `Enbiso.NLib.EventLogger.Mongo` | Store the log in MongoDB |
+| Idempotency | `Enbiso.NLib.Idempotency` | Track requests by ID |
+| | `Enbiso.NLib.Idempotency.EntityFramework` | Store requests with EF Core |
+| Web APIs | `Enbiso.NLib.GlobalExceptions` | Map exceptions to API responses |
+| | `Enbiso.NLib.HttpContextService` | Read claims, route, query and JSON body values |
+| | `Enbiso.NLib.OpenApi` | Swashbuckle setup and schema extension attributes |
+| | `Enbiso.NLib.RestClient` | HTTP client with OAuth client credentials |
+| Identity | `Enbiso.NLib.IdentityServer.Mongo` | MongoDB stores for Duende IdentityServer |
 
-- Enbiso.NLib.Domain
-- Enbiso.NLib.Domain.Events
+## Examples
 
-## CQRS
+### Commands
 
-Simple command and query segregation library using MediatR
+```csharp
+public record OrderCreated(Guid Id) : ICommandResponse;
 
-- Enbiso.NLib.Cqrs
+public record CreateOrder(string Customer) : ICommand<OrderCreated>;
 
-Track your commands using Idempotent extension
+public class CreateOrderHandler : ICommandHandler<CreateOrder, OrderCreated>
+{
+    public Task<OrderCreated> Handle(CreateOrder command, CancellationToken cancellationToken)
+        => Task.FromResult(new OrderCreated(Guid.NewGuid()));
+}
 
-- Enbiso.NLib.Cqrs.Idempotent
+services.AddCqrs(typeof(CreateOrderHandler).Assembly);
 
-## IOC Extensions
+// inject ICommandBus
+var response = await commandBus.Send(new CreateOrder("Ada"));
+```
 
-IOC extensions based off microsoft dependency injection abstractions to provide attribute based injection.
+### Events
 
-- Enbiso.NLib.DependencyInjection
+```csharp
+public class OrderPlaced : Event
+{
+    public string Customer { get; set; }
+}
 
-## Event Bus
+public class OrderPlacedHandler : Enbiso.NLib.EventBus.EventHandler<OrderPlaced>
+{
+    protected override Task Handle(OrderPlaced @event) => Task.CompletedTask;
+}
 
-Async message publishing and subscription library set
+services.AddLogging();
+services.AddEventBusNats(options =>
+{
+    options.Servers = ["nats://localhost:4222"];
+    options.Client = "billing";
+    options.PublishExchange = "orders";
+    options.Exchanges = ["orders"];
+});
+services.AddSingleton<IEventHandler, OrderPlacedHandler>();
 
-- Enbiso.NLib.EventBus
-- Enbiso.NLib.EventBus.Abstractions
+// inject IEventSubscriptionService, and call once at startup
+await subscriptions.SubscribeAll();
 
-Implementations available for NATS and RabbitMQ
+// inject IEventService
+await events.PublishToBus(new OrderPlaced { Customer = "Ada" });
+```
 
-- Enbiso.NLib.EventBus.Nats
-- Enbiso.NLib.EventBus.RabbitMq
+### Attribute-based registration
 
-## Event Logger
+```csharp
+[ScopedService(typeof(IClock))]
+public class SystemClock : IClock { }
 
-Set of libraries to keep your async events persistant
+services.AddServices(typeof(SystemClock));
+```
 
-- Enbiso.NLib.EventLogger
+## Development
 
-Implementation available for EF and MongoDB
+Needs the .NET SDK version in `global.json`.
 
-- Enbiso.NLib.EventLogger.EntityFramework
-- Enbiso.NLib.EventLogger.Mongo
+```bash
+dotnet build
+dotnet test
+```
 
-## API Exception Handlers
+Pull requests are built and tested by CI. To release, push a version tag that is on `main`, for example `v10.1.0`. The release workflow publishes the packages to NuGet and creates the GitHub release.
 
-Simple yet extensible API global exception handler
+Changes are listed in [CHANGELOG.md](https://github.com/enbiso/nlib/blob/main/CHANGELOG.md).
 
-- Enbiso.NLib.GlobalExceptions
+## Licence
 
-## Idempotency
-
-Simple Idempotent library to track your API calls to the end. 
-
-- Enbiso.NLib.Idempotency
-
-Implementation available for EF
-
-- Enbiso.NLib.Idempotency.EntityFramework
-
-## OpenAPI Extensions
-
-Simple wrapper on top of Swashbuckle to maintain uniformity amoung the APIs
-
-- Enbiso.NLib.OpenApi
-
-## REST Client implementation
-
-REST client built using httpclient with Open ID Connect
-
-- Enbiso.NLib.RestClient
+[GPL-3.0](https://github.com/enbiso/nlib/blob/main/LICENSE)
