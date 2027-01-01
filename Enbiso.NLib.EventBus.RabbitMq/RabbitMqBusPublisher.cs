@@ -39,8 +39,8 @@ namespace Enbiso.NLib.EventBus.RabbitMq
 
             _connection.VerifyConnection();
             
-            exchange ??= _options.PublishExchange ?? _options.Exchanges.FirstOrDefault();
-            var channel = _connection.CreateModel();
+            exchange ??= _options.PublishExchange ?? _options.Exchanges?.FirstOrDefault();
+            using var channel = _connection.CreateModel();
             channel.ExchangeDeclare(exchange: exchange, type: "direct");
 
             var message = JsonSerializer.Serialize(@event);

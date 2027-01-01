@@ -19,12 +19,16 @@ namespace Enbiso.NLib.EventLogger.Mongo
         private readonly IMongoClient _client;
         public MongoEventLogRepo(IMongoClient client, string dbName)
         {
+            EventLogClassMap.Register();
             _client = client;
             _logs = client.GetDatabase(dbName).GetCollection<MongoEventLog>("eventLogs");
         }
 
-        public Task<EventLog> FindByIdAsync(Guid id) 
-            => _logs.Find(l => l.Id == id.ToString()).FirstOrDefaultAsync().ContinueWith(t => t.Result?.Log);
+        public async Task<EventLog> FindByIdAsync(Guid id)
+        {
+            var key = id.ToString();
+            return (await _logs.Find(l => l.Id == key).FirstOrDefaultAsync())?.Log;
+        }
 
         public EventLog Add(EventLog eventLog)
         {

@@ -68,7 +68,7 @@ namespace Enbiso.NLib.EventBus.RabbitMq
             _disposed = true;
             try
             {
-                _connection.Dispose();
+                _connection?.Dispose();
             }
             catch (Exception ex)
             {

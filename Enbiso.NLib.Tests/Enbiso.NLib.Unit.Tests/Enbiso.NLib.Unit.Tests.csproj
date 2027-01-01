@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Enbiso.NLib.EventBus\Enbiso.NLib.EventBus.csproj" />
+    <ProjectReference Include="..\..\Enbiso.NLib.EventBus.RabbitMq\Enbiso.NLib.EventBus.RabbitMq.csproj" />
+    <ProjectReference Include="..\..\Enbiso.NLib.EventLogger\Enbiso.NLib.EventLogger.csproj" />
+    <ProjectReference Include="..\..\Enbiso.NLib.HttpContextService\Enbiso.NLib.HttpContextService.csproj" />
+    <ProjectReference Include="..\..\Enbiso.NLib.RestClient\Enbiso.NLib.RestClient.csproj" />
+  </ItemGroup>
+
+</Project>

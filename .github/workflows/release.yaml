@@ -43,7 +43,7 @@ jobs:
         run: dotnet build Enbiso.NLib.sln -c Release
 
       - name: Test
-        run: dotnet test Enbiso.NLib.sln -c Release --no-build
+        run: dotnet test --solution Enbiso.NLib.sln -c Release --no-build
 
       - name: Pack
         run: dotnet pack Enbiso.NLib.sln -c Release -o artifacts

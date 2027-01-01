@@ -31,14 +31,14 @@ public class HttpContextService: IHttpContextService
             HttpContextSource.Query => _fetcher.FromQuery(name),
             HttpContextSource.Route => _fetcher.FromRoute(name),
             HttpContextSource.JsonBody => _fetcher.FromJsonBody(name),
-            _ => null
+            _ => Task.FromResult<string>(null)
         };
     }
 
     public string ClaimValue(string name)
     {
         var user = _contextAccessor.HttpContext?.User;
-        return user.FindFirstValue(name);
+        return user?.FindFirstValue(name);
     }
 
     public string UserId()

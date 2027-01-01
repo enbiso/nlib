@@ -15,6 +15,8 @@ namespace Enbiso.NLib.EventBus.RabbitMq
         {            
             services.Configure(option);
 
+            services.AddEventBus();
+
             services.AddSingleton<IRabbitMqConnection, RabbitMqConnection>();
             services.AddSingleton<IEventSubscriber, RabbitMqBusSubscriber>();
             services.AddSingleton<IEventPublisher, RabbitMqBusPublisher>();

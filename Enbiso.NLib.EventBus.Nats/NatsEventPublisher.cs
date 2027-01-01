@@ -22,7 +22,7 @@ public class NatsEventPublisher: IEventPublisher
 
     public Task Publish<TEvent>(TEvent @event, string exchange, string eventType, CancellationToken cancellationToken) where TEvent : IEvent
     {
-        exchange ??= _options.PublishExchange ?? _options.Exchanges.FirstOrDefault();
+        exchange ??= _options.PublishExchange ?? _options.Exchanges?.FirstOrDefault();
             
         var eventPath = $"{exchange}.{eventType ?? @event.GetType().Name}";
         var body = JsonSerializer.SerializeToUtf8Bytes(@event);

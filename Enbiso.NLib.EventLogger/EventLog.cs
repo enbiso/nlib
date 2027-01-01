@@ -12,7 +12,8 @@ namespace Enbiso.NLib.EventLogger
             EventId = @event.EventId;
             CreationTime = @event.EventCreationDate;
             EventTypeName = eventType ?? @event.GetType().FullName;
-            Content = JsonSerializer.Serialize(@event);
+            // by runtime type, otherwise only the IEvent members are written
+            Content = JsonSerializer.Serialize(@event, @event.GetType());
             State = EventState.NotPublished;
             TimesSent = 0;
         }        

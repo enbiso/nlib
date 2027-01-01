@@ -8,7 +8,7 @@ updates:
       microsoft:
         patterns: ["Microsoft.*", "System.*"]
       tests:
-        patterns: ["xunit*", "AutoFixture*", "Castle.Core", "Microsoft.NET.Test.Sdk"]
+        patterns: ["xunit*", "AutoFixture*", "NSubstitute", "Testcontainers*"]
     ignore:
       # 13+ is no longer Apache-2.0
       - dependency-name: MediatR
